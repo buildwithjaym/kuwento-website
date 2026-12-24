@@ -55,7 +55,7 @@ export default async function SettingsPage() {
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ash">
               Create an account with email and password to share kwentos and claim
               your page at{" "}
-              <span className="text-gold/90">kwento.vercel.app/your_username</span>.
+              <span className="text-gold/90">kuwento.vercel.app/your_username</span>.
             </p>
             <div className="mx-auto mt-5 flex max-w-xs flex-col gap-2.5">
               <Link

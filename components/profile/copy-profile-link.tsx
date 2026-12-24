@@ -48,7 +48,7 @@ export function CopyProfileLink({ username }: { username: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      aria-label={`Copy link to kwento.vercel.app/${username}`}
+      aria-label={`Copy link to kuwento.vercel.app/${username}`}
       className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-[11px] text-cream/75 transition-colors outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]"
     >
       {copied ? (
@@ -56,7 +56,7 @@ export function CopyProfileLink({ username }: { username: string }) {
       ) : (
         <Copy aria-hidden className="size-3 text-gold/80" />
       )}
-      kwento.vercel.app/{username}
+      kuwento.vercel.app/{username}
     </button>
   );
 }

@@ -105,7 +105,7 @@ export default async function MorePage() {
                   {profileName(session.profile)}
                 </Link>
                 <p className="truncate text-xs text-ash">
-                  kwento.vercel.app/{session.profile.username}
+                  kuwento.vercel.app/{session.profile.username}
                 </p>
               </div>
               <SignOutButton compact className="size-9 !px-0" />
@@ -140,7 +140,7 @@ export default async function MorePage() {
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-ash">
                   Sign in with email and password to claim{" "}
-                  <span className="text-gold/90">kwento.site/your_username</span> and
+                  <span className="text-gold/90">kuwento.vercel.app/your_username</span> and
                   collect the kwentos you share.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">

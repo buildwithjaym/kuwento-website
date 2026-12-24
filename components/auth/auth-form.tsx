@@ -98,7 +98,7 @@ export function AuthForm({ next, initialMessage, initialMode = "signin" }: AuthF
             </h1>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ash">
               {isSignUp
-                ? "Your username powers your public page (kwento.vercel.app/username) and signs the kwentos you share. Your email stays private."
+                ? "Your username powers your public page (kuwento.vercel.app/username) and signs the kwentos you share. Your email stays private."
                 : "Sign in to share a kwento, manage your profile, or moderate KWENTO."}
             </p>
           </div>
@@ -161,7 +161,7 @@ export function AuthForm({ next, initialMessage, initialMode = "signin" }: AuthF
                   />
                 </div>
                 <p className="mt-1.5 px-1 text-[11px] text-ash/80">
-                  kwento.vercel.app/<span className="text-gold/90">your_username</span> · 3–24
+                  kuwento.vercel.app/<span className="text-gold/90">your_username</span> · 3–24
                   lowercase letters, numbers, underscores.
                 </p>
               </div>

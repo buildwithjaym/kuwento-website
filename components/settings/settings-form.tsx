@@ -40,7 +40,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
         setUsername(result.username);
         setSavedUsername(result.username);
         toast.success("Profile updated", {
-          description: `Your public page is kwento.vercel.app/${result.username}`,
+          description: `Your public page is kuwento.vercel.app/${result.username}`,
         });
         router.refresh();
       } else {
@@ -77,7 +77,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
               Username
             </label>
             <div className="mt-1.5 flex h-12 items-center rounded-2xl border border-white/[0.08] bg-[#121214] px-4 transition-colors focus-within:border-gold/60 focus-within:ring-2 focus-within:ring-gold/25">
-              <span className="shrink-0 text-sm text-ash/70">kwento.vercel.app/</span>
+              <span className="shrink-0 text-sm text-ash/70">kuwento.vercel.app/</span>
               <input
                 id="settings-username"
                 type="text"
@@ -165,7 +165,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
         {usernameChanged && normalized.length >= 3 ? (
           <p className="mt-3 text-center text-[11px] text-ash/75">
             New public link after saving:{" "}
-            <span className="text-gold/90">kwento.vercel.app/{normalized}</span>
+            <span className="text-gold/90">kuwento.vercel.app/{normalized}</span>
           </p>
         ) : null}
       </form>
