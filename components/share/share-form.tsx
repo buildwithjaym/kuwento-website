@@ -10,45 +10,140 @@ import {
   AtSign,
   Check,
   CloudOff,
+  Eye,
+  EyeOff,
   Loader2,
   LocateFixed,
   Lock,
   MapPin,
+  Pencil,
   Send,
   Sparkles,
   UserRound,
 } from "lucide-react";
 import { BackButton } from "@/components/layout/back-button";
-import { PlacePicker } from "@/components/share/place-picker";
+import {
+  PlacePicker,
+  type PickedPlace,
+} from "@/components/share/place-picker";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { EmotionChipIcon } from "@/components/story/emotion-icon";
+import { StoryArt } from "@/components/story/story-art";
 import { submitStoryAction } from "@/app/actions/stories";
 import { EMOTIONS } from "@/lib/emotions";
-import { truncate } from "@/lib/format";
 import {
   approximateCoords,
   findNearestPlace,
+  findPlace,
   isWithinPhilippines,
-  type PhPlace,
+  placeLabel,
+  searchPlaces,
 } from "@/lib/locations";
 import type { EmotionValue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type LocationMode = "approximate" | "manual" | "none";
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
 
 interface GeoResult {
   latitude: number;
   longitude: number;
   city: string | null;
   province: string | null;
+  accuracyMeters?: number;
 }
 
 const STEPS: { id: Step; label: string; hint: string }[] = [
   { id: 1, label: "Feeling", hint: "How you feel" },
   { id: 2, label: "Kwento", hint: "Your story" },
-  { id: 3, label: "Place", hint: "Where it's from" },
+  { id: 3, label: "Place", hint: "Exact city" },
+  { id: 4, label: "Preview", hint: "Before posting" },
 ];
+
+async function resolveExactPhilippineCity(
+  lat: number,
+  lng: number,
+): Promise<{ city: string | null; province: string | null }> {
+  const nearest = findNearestPlace(lat, lng);
+
+  const tryMatchPlace = (
+    rawCity: string | undefined,
+    rawProvince: string | undefined,
+  ) => {
+    const city = rawCity?.trim() || "";
+    const province = rawProvince?.trim() || "";
+    if (!city) return null;
+
+    if (province) {
+      const direct = findPlace(city, province);
+      if (direct) return direct;
+    }
+
+    const candidates = searchPlaces(`${city} ${province}`.trim(), 8);
+    if (candidates.length === 0) return null;
+
+    // Pick the candidate closest to the user's GPS coordinates.
+    let best = candidates[0];
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const candidate of candidates) {
+      const d =
+        (candidate.lat - lat) ** 2 + (candidate.lng - lng) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = candidate;
+      }
+    }
+    return bestDist <= 0.35 ? best : null;
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`,
+        { signal: controller.signal },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          city?: string;
+          locality?: string;
+          principalSubdivision?: string;
+          localityInfo?: {
+            administrative?: Array<{ name?: string; adminLevel?: number }>;
+          };
+        };
+        const adminNames = (data.localityInfo?.administrative ?? [])
+          .map((item) => item.name)
+          .filter((name): name is string => Boolean(name));
+        const rawProvince =
+          data.principalSubdivision || adminNames[1] || "";
+        const rawCity =
+          data.city || data.locality || adminNames[2] || "";
+
+        const matched = tryMatchPlace(rawCity, rawProvince);
+        if (matched) {
+          return { city: matched.city, province: matched.province };
+        }
+        if (rawCity) {
+          return {
+            city: rawCity,
+            province: rawProvince || nearest?.province || null,
+          };
+        }
+      }
+    } finally {
+      window.clearTimeout(timer);
+    }
+  } catch {
+    // Fall through to nearest known Philippine city/municipality.
+  }
+
+  return {
+    city: nearest?.city ?? null,
+    province: nearest?.province ?? null,
+  };
+}
 
 export function ShareForm({ username }: { username: string | null }) {
   const router = useRouter();
@@ -58,12 +153,13 @@ export function ShareForm({ username }: { username: string | null }) {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [locationMode, setLocationMode] = useState<LocationMode>("none");
-  const [place, setPlace] = useState<PhPlace | null>(null);
+  const [place, setPlace] = useState<PickedPlace | null>(null);
   const [geoStatus, setGeoStatus] = useState<
     "idle" | "locating" | "ready" | "error"
   >("idle");
   const [geo, setGeo] = useState<GeoResult | null>(null);
   const [geoError, setGeoError] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [formError, setFormError] = useState("");
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -80,37 +176,55 @@ export function ShareForm({ username }: { username: string | null }) {
       return;
     }
     setGeoStatus("locating");
+
+    const onPosition = async (position: GeolocationPosition) => {
+      const { latitude, longitude, accuracy } = position.coords;
+      if (!isWithinPhilippines(latitude, longitude)) {
+        setGeoStatus("error");
+        setGeoError(
+          "Your location seems to be outside the Philippines. Choose a place instead.",
+        );
+        return;
+      }
+
+      const resolved = await resolveExactPhilippineCity(latitude, longitude);
+      const approx = approximateCoords(latitude, longitude);
+      setGeo({
+        latitude: approx.latitude,
+        longitude: approx.longitude,
+        city: resolved.city,
+        province: resolved.province,
+        accuracyMeters: Number.isFinite(accuracy) ? Math.round(accuracy) : undefined,
+      });
+      setGeoStatus("ready");
+    };
+
+    const onError = (err: GeolocationPositionError) => {
+      setGeoStatus("error");
+      if (err.code === err.PERMISSION_DENIED) {
+        setGeoError("Location permission was denied. You can still choose a place manually.");
+      } else if (err.code === err.TIMEOUT) {
+        setGeoError("Finding your location took too long. Please try again.");
+      } else {
+        setGeoError("We couldn't determine your exact city. Choose a place instead.");
+      }
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        if (!isWithinPhilippines(latitude, longitude)) {
-          setGeoStatus("error");
-          setGeoError(
-            "Your location seems to be outside the Philippines. Choose a place instead.",
-          );
+      onPosition,
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          onError(err);
           return;
         }
-        const approx = approximateCoords(latitude, longitude);
-        const nearest = findNearestPlace(approx.latitude, approx.longitude);
-        setGeo({
-          latitude: approx.latitude,
-          longitude: approx.longitude,
-          city: nearest?.city ?? null,
-          province: nearest?.province ?? null,
+        // Fallback to network-based location if high-accuracy GPS times out.
+        navigator.geolocation.getCurrentPosition(onPosition, onError, {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 300000,
         });
-        setGeoStatus("ready");
       },
-      (err) => {
-        setGeoStatus("error");
-        if (err.code === err.PERMISSION_DENIED) {
-          setGeoError("Location permission was denied. You can still choose a place manually.");
-        } else if (err.code === err.TIMEOUT) {
-          setGeoError("Finding your location took too long. Please try again.");
-        } else {
-          setGeoError("We couldn't determine your approximate location. Choose a place instead.");
-        }
-      },
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }
 
@@ -143,7 +257,7 @@ export function ShareForm({ username }: { username: string | null }) {
       return;
     }
     setFormError("");
-    if (step < 3) {
+    if (step < 4) {
       setStep((step + 1) as Step);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -164,12 +278,8 @@ export function ShareForm({ username }: { username: string | null }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (step < 3) {
-      goNext();
-      return;
-    }
+  function publishStory() {
+    if (step !== 4 || isPending) return;
     setFormError("");
     const validationError = validateStep(3);
     if (validationError) {
@@ -183,6 +293,7 @@ export function ShareForm({ username }: { username: string | null }) {
       message: message.trim(),
       emotion: emotion as EmotionValue,
       customEmotion: emotion === "other" ? customEmotion.trim() : null,
+      isAnonymous,
       locationMode,
       city:
         locationMode === "manual"
@@ -190,6 +301,10 @@ export function ShareForm({ username }: { username: string | null }) {
           : locationMode === "approximate"
             ? (geo?.city ?? null)
             : null,
+      barangay:
+        locationMode === "manual"
+          ? (selectedPlace?.barangay ?? null)
+          : null,
       province:
         locationMode === "manual"
           ? (selectedPlace?.province ?? null)
@@ -239,6 +354,7 @@ export function ShareForm({ username }: { username: string | null }) {
     setGeo(null);
     setGeoStatus("idle");
     setGeoError("");
+    setIsAnonymous(false);
     setFormError("");
     setPublishedId(null);
   }
@@ -270,19 +386,29 @@ export function ShareForm({ username }: { username: string | null }) {
             Thank you for sharing.
           </h2>
           <p className="relative mt-3 max-w-sm text-sm leading-relaxed text-ash">
-            Your story is now on the map, in Explore, and on your storyteller page
-            {username ? (
+            {isAnonymous ? (
               <>
-                {" "}
-                <Link
-                  href={`/${username}`}
-                  className="font-semibold text-gold/90 underline-offset-4 hover:text-gold hover:underline"
-                >
-                  @{username}
-                </Link>
+                Your story was posted{" "}
+                <span className="font-semibold text-cream">anonymously</span> and is
+                now live on the map and in Explore.
               </>
-            ) : null}
-            . People can read it right away.
+            ) : (
+              <>
+                Your story is now on the map, in Explore, and on your storyteller page
+                {username ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/${username}`}
+                      className="font-semibold text-gold/90 underline-offset-4 hover:text-gold hover:underline"
+                    >
+                      @{username}
+                    </Link>
+                  </>
+                ) : null}
+                . People can read it right away.
+              </>
+            )}
           </p>
           <div className="relative mt-7 flex w-full max-w-xs flex-col gap-2.5">
             <Link
@@ -423,7 +549,7 @@ export function ShareForm({ username }: { username: string | null }) {
         })}
       </ol>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-5">
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="mt-5">
         <div className="surface-card rounded-3xl p-4 sm:p-6">
           {/* ------------------------------ Step 1 ------------------------------ */}
           {step === 1 ? (
@@ -633,26 +759,38 @@ export function ShareForm({ username }: { username: string | null }) {
               {locationMode === "approximate" ? (
                 <div className="animate-rise mt-3 rounded-2xl border border-white/[0.07] bg-[#141416] p-3.5">
                   {geoStatus === "ready" && geo ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 text-sm font-semibold text-cream">
-                          <MapPin aria-hidden className="size-4 shrink-0 text-gold" />
-                          <span className="truncate">
-                            {geo.city && geo.province
-                              ? `${geo.city}, ${geo.province}`
-                              : "Approximate area in the Philippines"}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[11px] text-ash">
-                          Rounded to about 1 km · exact GPS is never stored or shown.
-                        </p>
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold tracking-[0.14em] text-gold/80 uppercase">
+                            Detected city
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-cream">
+                            <MapPin aria-hidden className="size-4 shrink-0 text-gold" />
+                            <span className="truncate">
+                              {geo.city && geo.province
+                                ? `${geo.city}, ${geo.province}`
+                                : geo.city || "Approximate area in the Philippines"}
+                            </span>
+                          </p>
+                          <p className="mt-1 text-[11px] text-ash">
+                            Exact city matched · coordinates are rounded to ~1 km for privacy.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={requestApproximateLocation}
+                          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-cream transition-colors hover:border-gold/40 hover:text-gold"
+                        >
+                          Refresh
+                        </button>
                       </div>
                       <button
                         type="button"
-                        onClick={requestApproximateLocation}
-                        className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-cream transition-colors hover:border-gold/40 hover:text-gold"
+                        onClick={() => setLocationMode("manual")}
+                        className="text-[11px] font-medium text-gold/85 underline-offset-4 transition-colors hover:text-gold hover:underline"
                       >
-                        Update
+                        Not the right city? Choose manually instead
                       </button>
                     </div>
                   ) : (
@@ -666,12 +804,12 @@ export function ShareForm({ username }: { username: string | null }) {
                         {geoStatus === "locating" ? (
                           <>
                             <Loader2 aria-hidden className="size-4 animate-spin" />
-                            Finding your approximate area…
+                            Detecting your exact city…
                           </>
                         ) : (
                           <>
                             <LocateFixed aria-hidden className="size-4" />
-                            Use my approximate location
+                            Get my exact city
                           </>
                         )}
                       </button>
@@ -681,8 +819,8 @@ export function ShareForm({ username }: { username: string | null }) {
                         </p>
                       ) : (
                         <p className="mt-2 text-[11px] leading-relaxed text-ash">
-                          We&apos;ll ask for permission first. Your location is rounded to
-                          about 1 km before it is stored — exact GPS is never saved.
+                          We&apos;ll ask for permission to detect your exact city or municipality.
+                          Your exact GPS coordinates are rounded to ~1 km before saving.
                         </p>
                       )}
                     </div>
@@ -702,37 +840,178 @@ export function ShareForm({ username }: { username: string | null }) {
 
               {locationMode === "none" ? (
                 <p className="animate-rise mt-3 rounded-2xl border border-white/[0.07] bg-[#141416] px-4 py-3 text-xs leading-relaxed text-ash">
-                  Your kwento will appear in Explore and on your page without a map pin.
+                  Your kwento will appear in Explore without a map pin.
                 </p>
               ) : null}
+            </div>
+          ) : null}
 
-              {/* Recap */}
-              <div className="mt-4 rounded-2xl border border-white/[0.07] bg-[#141416] p-4">
-                <p className="text-[10px] font-semibold tracking-[0.16em] text-ash/80 uppercase">
-                  Your kwento
+          {/* ------------------------------ Step 4 ------------------------------ */}
+          {step === 4 ? (
+            <div key="step-4" className="animate-rise">
+              <p className="text-[11px] font-semibold tracking-[0.16em] text-gold/85 uppercase">
+                Step 4 of 4 · Preview
+              </p>
+              <h2 className="mt-1.5 font-display text-[26px] leading-[1.15] font-medium tracking-tight text-cream sm:text-3xl">
+                Preview your kwento.
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-ash">
+                Choose how you want to be credited, then review how your story will look
+                before publishing.
+              </p>
+
+              {/* Author visibility toggle */}
+              <div className="mt-4">
+                <p className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-ash/85 uppercase">
+                  Post as
                 </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <EmotionBadge
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAnonymous(false)}
+                    aria-pressed={!isAnonymous}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]",
+                      !isAnonymous
+                        ? "border-gold bg-gold/[0.1] text-cream shadow-[0_8px_24px_-14px_rgba(255,198,41,0.75)]"
+                        : "border-white/[0.07] bg-[#18181b] text-cream/75 hover:border-gold/35",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-xl border",
+                        !isAnonymous
+                          ? "border-gold/40 bg-gold/15 text-gold"
+                          : "border-white/10 bg-white/[0.04] text-ash",
+                      )}
+                    >
+                      <AtSign aria-hidden className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold">
+                        {username ? `@${username}` : "Username"}
+                      </span>
+                      <span className="block truncate text-[10px] text-ash">
+                        Show your handle
+                      </span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAnonymous(true)}
+                    aria-pressed={isAnonymous}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]",
+                      isAnonymous
+                        ? "border-gold bg-gold/[0.1] text-cream shadow-[0_8px_24px_-14px_rgba(255,198,41,0.75)]"
+                        : "border-white/[0.07] bg-[#18181b] text-cream/75 hover:border-gold/35",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-xl border",
+                        isAnonymous
+                          ? "border-gold/40 bg-gold/15 text-gold"
+                          : "border-white/10 bg-white/[0.04] text-ash",
+                      )}
+                    >
+                      <EyeOff aria-hidden className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold">
+                        Anonymous
+                      </span>
+                      <span className="block truncate text-[10px] text-ash">
+                        Hide username
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Live story card preview */}
+              <div className="mt-4 rounded-2xl border border-gold/25 bg-[#121215] p-4 shadow-[0_18px_45px_-25px_rgba(255,198,41,0.35)]">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-gold uppercase">
+                    <Eye aria-hidden className="size-3.5" />
+                    Live preview
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-ash transition-colors hover:border-gold/40 hover:text-gold"
+                    >
+                      <Pencil aria-hidden className="size-2.5" />
+                      Edit
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 flex gap-3.5">
+                  <StoryArt
                     emotion={emotion}
                     customEmotion={displayEmotion}
+                    seed={title || message.slice(0, 12) || "preview"}
+                    className="h-[100px] w-[84px] shrink-0 ring-1 ring-white/10 sm:h-[108px] sm:w-[92px]"
                   />
-                  {title.trim() ? (
-                    <span className="min-w-0 truncate text-sm font-semibold text-cream">
-                      {title.trim()}
-                    </span>
-                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <EmotionBadge
+                        emotion={emotion}
+                        customEmotion={displayEmotion}
+                      />
+                    </div>
+                    {title.trim() ? (
+                      <h3 className="mt-2 font-display text-lg leading-snug font-medium text-cream">
+                        {title.trim()}
+                      </h3>
+                    ) : null}
+                    <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-cream/90">
+                      {message.trim()}
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ash">
-                  {truncate(message.trim(), 170)}
-                </p>
+
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-ash">
+                  <span className="inline-flex items-center gap-1 text-cream/85">
+                    <MapPin aria-hidden className="size-3.5 text-gold" />
+                    {locationMode === "manual" && selectedPlace
+                      ? placeLabel(
+                          selectedPlace.barangay
+                            ? `Brgy. ${selectedPlace.barangay}, ${selectedPlace.city}`
+                            : selectedPlace.city,
+                          selectedPlace.province,
+                        )
+                      : locationMode === "approximate" && geo
+                        ? placeLabel(geo.city, geo.province) ||
+                          "Philippines"
+                        : "Somewhere in the Philippines"}
+                  </span>
+                  <span className="text-white/25">·</span>
+                  <span>Just now</span>
+                  <span className="text-white/25">·</span>
+                  {isAnonymous ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-ash">
+                      <EyeOff aria-hidden className="size-3 text-gold/70" />
+                      Anonymous
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-gold/90">
+                      @{username}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <p className="mt-4 flex items-start gap-2.5 rounded-2xl border border-gold/15 bg-gold/[0.06] px-4 py-3 text-xs leading-relaxed text-cream/80">
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-gold" />
                 <span>
-                  Your identity stays private — only your username is shown. Your kwento
-                  goes live on the map right away; moderators may remove anything that
-                  breaks our{" "}
+                  {isAnonymous
+                    ? "Your identity stays hidden — your username won't appear on this kwento or your profile."
+                    : "Your email is always private — only your username is shown."}{" "}
+                  Moderators may remove anything that breaks our{" "}
                   <Link
                     href="/more/guidelines"
                     className="font-semibold text-gold/90 underline-offset-4 hover:text-gold hover:underline"
@@ -770,18 +1049,21 @@ export function ShareForm({ username }: { username: string | null }) {
             </button>
           ) : null}
 
-          {step < 3 ? (
+          {step < 4 ? (
             <button
+              key="step-next-btn"
               type="button"
               onClick={goNext}
               className="flex h-13 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-6 text-[15px] font-bold text-ink shadow-[0_14px_36px_-10px_rgba(255,198,41,0.8)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0d] active:scale-[0.99]"
             >
-              Continue
+              {step === 3 ? "Preview Kwento" : "Continue"}
               <ArrowRight aria-hidden className="size-4" strokeWidth={2.4} />
             </button>
           ) : (
             <button
-              type="submit"
+              key="step-publish-btn"
+              type="button"
+              onClick={publishStory}
               disabled={isPending}
               className="flex h-13 flex-1 items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-6 text-[15px] font-bold text-ink shadow-[0_14px_36px_-10px_rgba(255,198,41,0.8)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0d] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
             >

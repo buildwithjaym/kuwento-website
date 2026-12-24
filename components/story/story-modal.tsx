@@ -131,7 +131,11 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
               >
                 @{story.author_username}
               </Link>
-            ) : null}
+            ) : (
+              <span className="inline-flex items-center gap-1 text-ash">
+                Anonymous
+              </span>
+            )}
           </div>
 
           {/* Actions */}

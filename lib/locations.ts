@@ -231,12 +231,48 @@ function searchKeys(): string[] {
   return PLACE_KEYS;
 }
 
+const QUERY_ABBREVIATIONS: Record<string, string> = {
+  sto: "santo",
+  sta: "santa",
+  gen: "general",
+  pres: "president",
+  sen: "senator",
+};
+
+const QUERY_STOP_WORDS = new Set([
+  "city",
+  "of",
+  "municipality",
+  "brgy",
+  "barangay",
+]);
+
+/**
+ * Query-side normalization so "Sto. Tomas", "Gen. Mariano Alvarez", and
+ * "City of Manila" find the same places people see on the map.
+ */
+function queryTokens(rawQuery: string): string[] {
+  const normalized = normalizeText(rawQuery);
+  if (!normalized) return [];
+
+  const expanded = normalized
+    .split(" ")
+    .filter(Boolean)
+    .flatMap((token) => {
+      const abbreviation = QUERY_ABBREVIATIONS[token];
+      return abbreviation ? [abbreviation] : [token];
+    });
+
+  const meaningful = expanded.filter((token) => !QUERY_STOP_WORDS.has(token));
+  return meaningful.length > 0 ? meaningful : expanded;
+}
+
 /**
  * Search all 1,644 cities and municipalities. Matches city, province, and
  * region names, ignoring case, accents, and punctuation.
  */
 export function searchPlaces(rawQuery: string, limit = 80): PhPlace[] {
-  const tokens = normalizeText(rawQuery).split(" ").filter(Boolean);
+  const tokens = queryTokens(rawQuery);
   if (tokens.length === 0) return PH_PLACES.slice(0, limit);
 
   const keys = searchKeys();
@@ -311,6 +347,16 @@ export function findPlace(city: string, province = ""): PhPlace | null {
     return (
       candidates.find((candidate) => provinceKey(candidate.province) === pKey) ?? null
     );
+  }
+
+  // Labels that carry a barangay in front ("Brgy. Poblacion, Bangued" or
+  // "Poblacion, Bangued") can still resolve through the city after the comma.
+  const comma = rawCity.lastIndexOf(",");
+  if (comma > 0) {
+    const tail = rawCity.slice(comma + 1).trim();
+    if (tail && tail !== rawCity) {
+      return findPlace(tail, rawProvince);
+    }
   }
 
   return null;

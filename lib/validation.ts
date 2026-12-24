@@ -88,8 +88,11 @@ export const storySubmissionSchema = z
       .trim()
       .max(30, "Keep the custom feeling under 30 characters.")
       .nullish(),
+    /** When true, the author is hidden from public views and profile pages. */
+    isAnonymous: z.boolean().default(false),
     locationMode: z.enum(["approximate", "manual", "none"]),
     city: z.string().trim().max(80).nullish(),
+    barangay: z.string().trim().max(60).nullish(),
     province: z.string().trim().max(80).nullish(),
     latitude: z.number().finite().min(4).max(22).nullish(),
     longitude: z.number().finite().min(116).max(128).nullish(),

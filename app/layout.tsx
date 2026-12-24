@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Kaushan_Script, Plus_Jakarta_Sans } from "next/font/google";
 import { AppShell } from "@/components/layout/app-shell";
+import { LaunchSplash } from "@/components/brand/launch-splash";
+import { SwRegister } from "@/components/pwa/sw-register";
 import { Toaster } from "@/components/ui/sonner";
+import { CARTO_STYLE_URL } from "@/lib/map-style";
 import "./globals.css";
 
 const bodyFont = Plus_Jakarta_Sans({
@@ -72,7 +75,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${bodyFont.variable} ${displayFont.variable} ${scriptFont.variable} dark h-full antialiased`}
     >
+      <head>
+        <link rel="preconnect" href="https://basemaps.cartocdn.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://tiles.basemaps.cartocdn.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://tiles.basemaps.cartocdn.com" />
+        <link rel="preload" href={CARTO_STYLE_URL} as="fetch" crossOrigin="anonymous" />
+      </head>
       <body className="min-h-dvh bg-background font-sans text-foreground">
+        <LaunchSplash />
+        <SwRegister />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink"

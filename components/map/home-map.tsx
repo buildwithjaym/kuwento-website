@@ -1,9 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { MapPin, SlidersHorizontal, Sparkles } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import {
+  MapPin,
+  MapPinOff,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react";
+
 import {
   MapEmptyHint,
   MapStoryPanel,
@@ -12,6 +25,8 @@ import {
 import { EmotionIcon } from "@/components/story/emotion-icon";
 import { StoryModal } from "@/components/story/story-modal";
 import { EMOTIONS } from "@/lib/emotions";
+import { placeLabel } from "@/lib/locations";
+import { truncate } from "@/lib/format";
 import type { Story } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -19,54 +34,325 @@ interface HomeMapProps {
   stories: Story[];
 }
 
+function hasValidCoordinates(story: Story) {
+  const lat = Number(story.latitude);
+  const lng = Number(story.longitude);
+
+  return (
+    story.latitude != null &&
+    story.longitude != null &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= 4 &&
+    lat <= 22 &&
+    lng >= 116 &&
+    lng <= 128
+  );
+}
+
+function emotionKey(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, "_");
+}
+
+function storyTitle(story: Story) {
+  return story.title?.trim() || truncate(story.message, 42);
+}
+
+/** Gold notification badge with how many kwentos match a feeling. */
+function FilterCount({ count, active }: { count: number; active: boolean }) {
+  if (count <= 0) return null;
+
+  return (
+    <span
+      className={cn(
+        "pointer-events-none absolute -top-2 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] leading-none font-extrabold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.55)]",
+        active
+          ? "bg-ink text-gold ring-1 ring-gold/80"
+          : "bg-gold text-ink ring-2 ring-[#0d0c0a]"
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+interface ScrollRowProps {
+  children: ReactNode;
+  className?: string;
+  ariaLabel: string;
+  /** Fade colour at the scroll edges so the clipped side reads as scrollable. */
+  fadeColor?: string;
+}
+
+/**
+ * Horizontal scroller that works with touch, trackpad, a vertical mouse wheel,
+ * and mouse drag. Edge fades only appear on sides that still have content.
+ */
+function ScrollRow({
+  children,
+  className,
+  ariaLabel,
+  fadeColor = "from-[#0c0c0e]",
+}: ScrollRowProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    active: boolean;
+    startX: number;
+    startLeft: number;
+    moved: boolean;
+  }>({ active: false, startX: 0, startLeft: 0, moved: false });
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const updateEdges = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const maxLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft < maxLeft - 2;
+
+    setEdges((current) =>
+      current.left === left && current.right === right
+        ? current
+        : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    updateEdges();
+
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(el);
+
+    el.addEventListener("scroll", updateEdges, { passive: true });
+
+    const onWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+
+      event.preventDefault();
+      el.scrollLeft += event.deltaY;
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", updateEdges);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [updateEdges]);
+
+  // Re-check when the number of chips changes (for example filter switch).
+  useEffect(() => {
+    updateEdges();
+  }, [children, updateEdges]);
+
+  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+
+    const el = event.currentTarget;
+    if (el.scrollWidth <= el.clientWidth + 1) return;
+
+    drag.current = {
+      active: true,
+      startX: event.clientX,
+      startLeft: el.scrollLeft,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state.active) return;
+
+    const el = event.currentTarget;
+    const delta = event.clientX - state.startX;
+
+    if (!state.moved && Math.abs(delta) > 5) {
+      state.moved = true;
+      el.setPointerCapture(event.pointerId);
+    }
+
+    if (state.moved) {
+      el.scrollLeft = state.startLeft - delta;
+    }
+  }
+
+  function endDrag(event: React.PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state.active) return;
+
+    state.active = false;
+
+    if (state.moved && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function suppressClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (!drag.current.moved) return;
+
+    drag.current.moved = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return (
+    <div className="relative">
+      <div
+        ref={scrollRef}
+        role="group"
+        aria-label={ariaLabel}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={suppressClick}
+        className={cn(
+          "no-scrollbar touch-pan-x overflow-x-auto select-none",
+          "[scrollbar-width:none]",
+          className
+        )}
+      >
+        {children}
+      </div>
+
+      {edges.left ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r to-transparent",
+            fadeColor
+          )}
+        />
+      ) : null}
+
+      {edges.right ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l to-transparent",
+            fadeColor
+          )}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function HomeMap({ stories }: HomeMapProps) {
   const [emotion, setEmotion] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modalStory, setModalStory] = useState<Story | null>(null);
+  // Only in memory: a refresh brings the welcome panel back.
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const filterRowRef = useRef<HTMLDivElement>(null);
 
-  const filtered = useMemo(
-    () =>
-      emotion === "all"
-        ? stories
-        : stories.filter((story) => story.emotion === emotion),
-    [stories, emotion],
-  );
+  const filtered = useMemo(() => {
+    if (emotion === "all") return stories;
+
+    return stories.filter(
+      (story) => emotionKey(String(story.emotion)) === emotion
+    );
+  }, [stories, emotion]);
 
   const selectedStory = useMemo(
-    () => filtered.find((story) => story.id === selectedId) ?? null,
-    [filtered, selectedId],
+    () =>
+      filtered.find((story) => story.id === selectedId) ?? null,
+    [filtered, selectedId]
   );
 
-  const pinnedCount = filtered.filter(
-    (story) => story.latitude != null && story.longitude != null,
-  ).length;
+  const unplacedStories = useMemo(
+    () => filtered.filter((story) => !hasValidCoordinates(story)),
+    [filtered]
+  );
+
+  const pinnedCount = filtered.length - unplacedStories.length;
+
+  const emotionCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: stories.length };
+
+    for (const story of stories) {
+      const key = emotionKey(String(story.emotion));
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+
+    return counts;
+  }, [stories]);
+
   const activeEmotionLabel =
     emotion === "all"
       ? null
-      : (EMOTIONS.find((item) => item.value === emotion)?.label ?? null);
+      : EMOTIONS.find((item) => item.value === emotion)?.label ?? null;
 
-  // Explain *why* the map is quiet — no stories at all, a filter with no
-  // matches, or stories that were shared without a place.
+  /* Keep the active filter chip visible in the horizontal strip. */
+  useEffect(() => {
+    const row = filterRowRef.current;
+    const chip = row?.querySelector<HTMLElement>(
+      `[data-emotion="${emotion}"]`
+    );
+    chip?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [emotion]);
+
+  /* Escape closes an open story preview. */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !modalStory) {
+        setSelectedId(null);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalStory]);
+
+  function handleEmotionChange(value: string) {
+    setEmotion(value);
+    setSelectedId(null);
+    setModalStory(null);
+  }
+
   let hintTitle = "No stories here yet. Maybe yours will be the first.";
   let hintDescription: string | undefined;
-  let hintActionHref: string | undefined;
-  let hintActionLabel: string | undefined;
-  if (stories.length > 0) {
-    if (filtered.length === 0) {
-      hintTitle = `No ${activeEmotionLabel ?? "matching"} kwentos yet.`;
-      hintDescription =
-        "Try another feeling, or share the first one from where you are.";
-    } else {
-      hintTitle = "No pinned kwentos in this view yet.";
-      hintDescription =
-        "Stories shared without a place still live in Explore and on the storyteller's page.";
-      hintActionHref = "/explore";
-      hintActionLabel = "Open Explore";
-    }
+
+  if (stories.length > 0 && filtered.length === 0) {
+    hintTitle = `No ${activeEmotionLabel ?? "matching"} kwentos yet.`;
+    hintDescription =
+      "Try another feeling, or share the first one from where you are.";
   }
+
+  const all: number = emotionCounts.all ?? 0;
+  const countLabel = `${all} ${all === 1 ? "kwento" : "kwentos"}`;
+  const filteredUnplacedNote =
+    unplacedStories.length === 0
+      ? null
+      : pinnedCount === 0
+        ? `${
+            emotion === "all"
+              ? "These kwentos weren't"
+              : `${activeEmotionLabel ?? "These"} kwentos weren't`
+          } shared with a place, so they have no map pin. Tap one to read it.`
+        : `${unplacedStories.length} ${
+            unplacedStories.length === 1
+              ? "kwento wasn't"
+              : "kwentos weren't"
+          } shared with a place — tap to read.`;
 
   return (
     <section className="relative h-[calc(100dvh-66px-env(safe-area-inset-bottom,0px))] w-full overflow-hidden bg-ink md:h-dvh">
+
+      {/* Interactive Philippines map */}
       <PhilippinesMap
         stories={stories}
         emotion={emotion}
@@ -74,96 +360,252 @@ export function HomeMap({ stories }: HomeMapProps) {
         onSelect={setSelectedId}
       />
 
-      {/* top fade for readability */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-40 bg-gradient-to-b from-black/75 via-black/25 to-transparent" />
+      {/* Ambient sea vignette & warm gold light around the map edges */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(65%_55%_at_58%_50%,rgba(255,198,41,0.06),transparent_70%)] shadow-[inset_0_0_0_1px_rgba(255,198,41,0.12),inset_0_0_100px_-14px_rgba(0,0,0,0.85)]"
+      />
 
-      {/* Header overlay: logo upper-left, menu upper-right */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 px-4 pt-[max(14px,env(safe-area-inset-top))] sm:px-6 md:px-8 md:pt-6">
-        <div className="glass-dark pointer-events-auto rounded-2xl px-3.5 py-2 md:px-4 md:py-2.5">
-          <Logo size="sm" href="/" />
+      {/* Top readability fade */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-gradient-to-b from-black/75 via-black/25 to-transparent" />
+
+      {/* Header: balanced Philippines status pill + quick actions */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] sm:px-6 md:px-8 md:pt-5">
+        <div className="glass-dark animate-rise pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-cream/90 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)]">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-gold" />
+          </span>
+          <span className="font-semibold tracking-tight text-cream">Philippines</span>
+          <span className="text-white/25">·</span>
+          <span className="text-ash tabular-nums">
+            {emotion === "all" ? countLabel : `${filtered.length} ${activeEmotionLabel ?? ""}`}
+          </span>
         </div>
-        <Link
-          href="/more"
-          aria-label="Open menu and settings"
-          className="glass-dark pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full text-cream/90 transition-all outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
-        >
-          <SlidersHorizontal aria-hidden className="size-[19px]" />
-        </Link>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/share"
+            className="pointer-events-auto hidden items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-4 py-2 text-xs font-bold text-ink shadow-[0_8px_22px_-8px_rgba(255,198,41,0.75)] transition-all duration-200 outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95 sm:inline-flex"
+          >
+            <Sparkles aria-hidden className="size-3.5" strokeWidth={2.4} />
+            Share Kwento
+          </Link>
+          <Link
+            href="/more"
+            aria-label="Open menu and settings"
+            className="glass-dark pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full text-cream/90 transition-all duration-200 outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
+          >
+            <SlidersHorizontal aria-hidden className="size-[18px]" />
+          </Link>
+        </div>
       </header>
 
-      {/* Emotion filter chips */}
+      {/* Emotion filters: a horizontal scroll strip with live counts */}
       <div
-        className="no-scrollbar absolute inset-x-0 top-[72px] z-20 flex gap-2 overflow-x-auto px-4 pb-1 sm:px-6 md:top-[90px] md:px-8"
-        role="group"
-        aria-label="Filter stories by emotion"
+        ref={filterRowRef}
+        className="animate-rise absolute inset-x-0 top-[56px] z-20 sm:px-6 md:top-[64px] md:px-8"
       >
-        <button
-          type="button"
-          onClick={() => setEmotion("all")}
-          aria-pressed={emotion === "all"}
-          className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95",
-            emotion === "all"
-              ? "border-gold bg-gold text-ink shadow-[0_6px_20px_-6px_rgba(255,198,41,0.7)]"
-              : "glass-dark text-cream/85 hover:border-gold/40 hover:text-gold",
-          )}
+        <ScrollRow
+          ariaLabel="Filter stories by emotion"
+          className="flex gap-2 px-4 pt-2.5 pb-2.5 sm:px-0"
+          fadeColor="from-[#0a0a0c]"
         >
-          All
-        </button>
-        {EMOTIONS.map((item) => {
-          const active = emotion === item.value;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => setEmotion(active ? "all" : item.value)}
-              aria-pressed={active}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95",
-                active
-                  ? "border-gold bg-gold text-ink shadow-[0_6px_20px_-6px_rgba(255,198,41,0.7)]"
-                  : "glass-dark text-cream/85 hover:border-gold/40 hover:text-gold",
-              )}
-            >
-              <EmotionIcon
-                emotion={item.value}
-                className="size-3.5"
-                strokeWidth={2.3}
-              />
-              {item.label}
-            </button>
-          );
-        })}
+          <button
+            type="button"
+            data-emotion="all"
+            onClick={() => handleEmotionChange("all")}
+            aria-pressed={emotion === "all"}
+            aria-label={`All, ${countLabel}`}
+            className={cn(
+              "relative shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95",
+              emotion === "all"
+                ? "border-gold bg-gold text-ink shadow-[0_6px_20px_-6px_rgba(255,198,41,0.7)]"
+                : "glass-dark text-cream/85 hover:border-gold/40 hover:text-gold"
+            )}
+          >
+            All
+            <FilterCount count={emotionCounts.all ?? 0} active={emotion === "all"} />
+          </button>
+
+          {EMOTIONS.map((item) => {
+            const active = emotion === item.value;
+            const count = emotionCounts[item.value] ?? 0;
+
+            return (
+              <button
+                key={item.value}
+                type="button"
+                data-emotion={item.value}
+                onClick={() =>
+                  handleEmotionChange(active ? "all" : item.value)
+                }
+                aria-pressed={active}
+                aria-label={`${item.label}, ${count} ${
+                  count === 1 ? "kwento" : "kwentos"
+                }`}
+                className={cn(
+                  "relative flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95",
+                  active
+                    ? "border-gold bg-gold text-ink shadow-[0_6px_20px_-6px_rgba(255,198,41,0.7)]"
+                    : count === 0
+                      ? "glass-dark text-cream/50 hover:border-gold/30 hover:text-cream/75"
+                      : "glass-dark text-cream/85 hover:border-gold/40 hover:text-gold"
+                )}
+              >
+                <EmotionIcon
+                  emotion={item.value}
+                  className="size-3.5"
+                  strokeWidth={2.3}
+                />
+                {item.label}
+                <FilterCount count={count} active={active} />
+              </button>
+            );
+          })}
+        </ScrollRow>
       </div>
 
-      {/* Bottom panel: welcome / selected story */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 md:right-auto md:bottom-7 md:left-8 md:w-[400px] md:p-0">
+      {/* Bottom story preview / welcome panel */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-3.5 md:right-auto md:bottom-6 md:left-8 md:w-[336px] md:p-0">
+
         {selectedStory ? (
           <MapStoryPanel
             story={selectedStory}
             onClose={() => setSelectedId(null)}
-            onOpen={(story) => setModalStory(story)}
+            onOpen={setModalStory}
           />
-        ) : (
-          <div className="glass-dark pointer-events-auto animate-rise relative overflow-hidden rounded-2xl p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] md:p-5">
+        ) : !welcomeDismissed ? (
+          <div className="glass-dark pointer-events-auto animate-rise relative overflow-hidden rounded-2xl p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
+
             <span
               aria-hidden
               className="animate-glow pointer-events-none absolute -top-12 -right-10 size-36 rounded-full bg-gold/15 blur-2xl"
             />
+
+            <button
+              type="button"
+              onClick={() => setWelcomeDismissed(true)}
+              aria-label="Close welcome message"
+              title="Close"
+              className="absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-full text-ash transition-colors outline-none hover:bg-white/[0.06] hover:text-cream focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
+            >
+              <X aria-hidden className="size-4" strokeWidth={2.4} />
+            </button>
+
             <div className="relative">
+
               <p className="inline-flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold">
                 <MapPin aria-hidden className="size-3.5" />
-                {stories.length > 0
-                  ? `${stories.length} ${stories.length === 1 ? "kwento" : "kwentos"} from across the Philippines`
-                  : "Stories from across the Philippines"}
+
+                {emotion === "all"
+                  ? stories.length > 0
+                    ? `${countLabel} from across the Philippines`
+                    : "Stories from across the Philippines"
+                  : `${filtered.length} ${
+                      activeEmotionLabel ?? ""
+                    } ${filtered.length === 1 ? "kwento" : "kwentos"}`}
               </p>
+
               <h1 className="mt-3 font-display text-[22px] leading-[1.15] font-medium text-cream md:text-[26px]">
                 Discover stories from across the Philippines.
               </h1>
-              <p className="mt-1.5 hidden text-[13px] leading-relaxed text-ash sm:block">
-                Tap a glowing marker to preview a kwento from that place, then open it
-                to read the whole story.
-              </p>
+
+              {filtered.length > 0 ? (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold tracking-[0.16em] text-ash/80 uppercase">
+                      {activeEmotionLabel
+                        ? `${activeEmotionLabel} kwentos`
+                        : "Stories on the map"}
+                    </p>
+                    <p className="shrink-0 text-[10px] text-ash/70">
+                      {pinnedCount} pinned
+                      {unplacedStories.length > 0
+                        ? ` · ${unplacedStories.length} anywhere`
+                        : ""}
+                    </p>
+                  </div>
+
+                  <ScrollRow
+                    ariaLabel="Stories matching the current filter"
+                    className="-mx-1 mt-1.5 flex gap-1.5 px-1 pb-1"
+                    fadeColor="from-[#151416]"
+                  >
+                    {filtered.map((story) => {
+                      const pinned = hasValidCoordinates(story);
+                      const active = selectedId === story.id;
+
+                      return (
+                        <button
+                          key={story.id}
+                          type="button"
+                          onClick={() => {
+                            // Selecting a story flies the map to its pin; the
+                            // modal opens with it and closing returns home.
+                            setSelectedId(story.id);
+                            setModalStory(story);
+                          }}
+                          title={
+                            pinned
+                              ? `${storyTitle(story)} · ${placeLabel(story.city, story.province) ?? "Philippines"}`
+                              : `${storyTitle(story)} · no location shared`
+                          }
+                          className={cn(
+                            "inline-flex max-w-[230px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-all duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-gold/70 active:translate-y-0 active:scale-[0.97]",
+                            active
+                              ? "border-gold/70 bg-gold/[0.14] text-gold shadow-[0_8px_20px_-12px_rgba(255,198,41,0.8)]"
+                              : "border-white/10 bg-white/[0.04] text-cream/85 hover:border-gold/45 hover:bg-gold/[0.08] hover:text-gold"
+                          )}
+                        >
+                          <EmotionIcon
+                            emotion={story.emotion}
+                            className="size-3.5 shrink-0 text-gold"
+                            strokeWidth={2.2}
+                          />
+                          <span className="truncate">
+                            {storyTitle(story)}
+                          </span>
+                          {pinned ? (
+                            <MapPin
+                              aria-hidden
+                              className="size-3 shrink-0 text-gold/85"
+                              strokeWidth={2.4}
+                            />
+                          ) : (
+                            <MapPinOff
+                              aria-hidden
+                              className="size-3 shrink-0 text-ash/70"
+                              strokeWidth={2.2}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </ScrollRow>
+
+                  {filteredUnplacedNote ? (
+                    <p className="mt-1.5 flex items-start gap-1.5 text-[10px] leading-snug text-ash">
+                      <MapPinOff
+                        aria-hidden
+                        className="mt-px size-3 shrink-0 text-gold/70"
+                      />
+                      <span>{filteredUnplacedNote}</span>
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-[10px] leading-snug text-ash">
+                      Gold pins mark stories shared with a place. Tap a pin
+                      or a story chip to preview it.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[12px] leading-relaxed text-ash">
+                  No {activeEmotionLabel ?? "matching"} kwentos yet — try
+                  another feeling, or share the first one from where you are.
+                </p>
+              )}
+
               <Link
                 href="/share"
                 className="group mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-5 py-3 text-sm font-bold text-ink shadow-[0_10px_28px_-8px_rgba(255,198,41,0.7)] transition-all duration-200 outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#141416] active:scale-[0.98]"
@@ -175,26 +617,46 @@ export function HomeMap({ stories }: HomeMapProps) {
                 />
                 Share Your Kwento
               </Link>
+
             </div>
+          </div>
+        ) : (
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWelcomeDismissed(false)}
+              className="glass-dark animate-pop inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold text-cream/90 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.85)] transition-all duration-200 hover:border-gold/45 hover:text-gold active:scale-95"
+            >
+              <MapPin aria-hidden className="size-3.5 text-gold" />
+              Discover stories
+            </button>
           </div>
         )}
       </div>
 
+      {/* Empty map message */}
       <MapEmptyHint
-        show={pinnedCount === 0 && !selectedStory}
+        show={
+          !selectedStory &&
+          (stories.length === 0 || filtered.length === 0)
+        }
         title={hintTitle}
         description={hintDescription}
-        actionHref={hintActionHref}
-        actionLabel={hintActionLabel}
       />
 
+      {/* Full story modal */}
       <StoryModal
         story={modalStory}
         open={modalStory !== null}
         onOpenChange={(open) => {
-          if (!open) setModalStory(null);
+          if (!open) {
+            setModalStory(null);
+            // Closing the story sends the map back to where it was before.
+            setSelectedId(null);
+          }
         }}
       />
+
     </section>
   );
 }

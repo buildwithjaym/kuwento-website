@@ -11,6 +11,17 @@ import {
   findPlace,
   isWithinPhilippines,
 } from "@/lib/locations";
+import { isBarangayInPlace, loadBarangayData } from "@/lib/barangays";
+
+/** City column is capped at 80 characters in Postgres. */
+function manualCityLabel(placeCity: string, barangay: string | null) {
+  if (!barangay) return placeCity;
+
+  const withPrefix = `Brgy. ${barangay}, ${placeCity}`;
+  if (withPrefix.length <= 80) return withPrefix;
+
+  return `${barangay}, ${placeCity}`.slice(0, 80).trimEnd();
+}
 
 export type SubmitStoryResult =
   | { ok: true; id: string }
@@ -69,7 +80,20 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     if (!place) {
       return { ok: false, error: "Choose a valid city or province.", code: "ERROR" };
     }
-    city = place.city;
+
+    const barangay = input.barangay?.trim() || null;
+    if (barangay) {
+      const barangays = await loadBarangayData();
+      if (!isBarangayInPlace(barangays, barangay, place)) {
+        return {
+          ok: false,
+          error: "Choose a valid barangay inside that city or municipality.",
+          code: "ERROR",
+        };
+      }
+    }
+
+    city = manualCityLabel(place.city, barangay);
     province = place.province;
     latitude = place.lat;
     longitude = place.lng;
@@ -90,9 +114,19 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     }
     // Round to ~1.1 km precision before it ever touches the database.
     const approx = approximateCoords(input.latitude, input.longitude);
-    const nearest = findNearestPlace(approx.latitude, approx.longitude);
-    city = nearest?.city ?? null;
-    province = nearest?.province ?? null;
+    const matched =
+      input.city && input.province
+        ? findPlace(input.city, input.province)
+        : null;
+    const isMatchedNearCoords =
+      matched !== null &&
+      Math.abs(matched.lat - approx.latitude) <= 0.5 &&
+      Math.abs(matched.lng - approx.longitude) <= 0.5;
+    const resolved = isMatchedNearCoords
+      ? matched
+      : findNearestPlace(approx.latitude, approx.longitude);
+    city = resolved?.city ?? (input.city?.trim() || null);
+    province = resolved?.province ?? (input.province?.trim() || null);
     latitude = approx.latitude;
     longitude = approx.longitude;
   }
@@ -129,7 +163,7 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     scope: "story",
   });
 
-  const { data, error } = await supabase.rpc("submit_story", {
+  const rpcArgs: Record<string, unknown> = {
     p_message: input.message,
     p_emotion: input.emotion,
     p_title: input.title?.trim() || null,
@@ -139,10 +173,44 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     p_latitude: latitude,
     p_longitude: longitude,
     p_submitter_hash: submitterHash,
-  });
+  };
+
+  // Only send p_is_anonymous when needed so ordinary shares keep working
+  // against the original 9-argument RPC until the anonymous migration is run.
+  if (input.isAnonymous) {
+    rpcArgs.p_is_anonymous = true;
+  }
+
+  let { data, error } = await supabase.rpc("submit_story", rpcArgs);
+
+  // If both the 9-arg and 10-arg overloads exist in Postgres (PGRST203),
+  // explicitly pass p_is_anonymous so PostgREST resolves the 10-arg version.
+  if (error?.code === "PGRST203" && !("p_is_anonymous" in rpcArgs)) {
+    ({ data, error } = await supabase.rpc("submit_story", {
+      ...rpcArgs,
+      p_is_anonymous: Boolean(input.isAnonymous),
+    }));
+  }
 
   if (error) {
     console.error("[submitStoryAction]", error.code, error.message);
+
+    // Anonymous posting requires 0002_anonymous_stories.sql. If that migration
+    // hasn't been applied yet, give a clear message instead of a generic error.
+    if (
+      input.isAnonymous &&
+      (error.code === "PGRST202" ||
+        error.message.includes("p_is_anonymous") ||
+        error.message.includes("is_anonymous"))
+    ) {
+      return {
+        ok: false,
+        error:
+          "Anonymous posting is temporarily unavailable. Try sharing with your username instead.",
+        code: "ERROR",
+      };
+    }
+
     return { ok: false, ...mapError(error.message) };
   }
 
