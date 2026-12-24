@@ -26,6 +26,13 @@ export const metadata: Metadata = {
 const STORY_COLUMNS =
   "id, title, message, emotion, custom_emotion, city, province, latitude, longitude, status, created_at, approved_at, author_id";
 
+function getMonitoringWindows() {
+  const now = new Date();
+  const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  return { since24h, since7d };
+}
+
 type StoryRow = Omit<AdminStory, "author_username"> & { author_id: string | null };
 
 function asStory(row: StoryRow, usernames: Map<string, string>): AdminStory {
@@ -113,39 +120,61 @@ export default async function AdminPage() {
   }
 
   // RLS ensures only admins receive rows from these tables.
-  const [pendingRes, reportsRes, publishedRes, logsRes, pendingCount, reportsCount, publishedCount, logsCount] =
-    await Promise.all([
-      supabase
-        .from("stories")
-        .select(STORY_COLUMNS)
-        .eq("status", "pending")
-        .order("created_at", { ascending: true })
-        .limit(100),
-      supabase
-        .from("reports")
-        .select("id, story_id, reason, details, status, created_at, resolved_at")
-        .in("status", ["pending", "reviewed"])
-        .order("created_at", { ascending: false })
-        .limit(100),
-      supabase
-        .from("stories")
-        .select(STORY_COLUMNS)
-        .eq("status", "approved")
-        .order("approved_at", { ascending: false, nullsFirst: false })
-        .limit(60),
-      supabase
-        .from("moderation_logs")
-        .select("id, story_id, moderator_id, action, notes, created_at")
-        .order("created_at", { ascending: false })
-        .limit(80),
-      supabase.from("stories").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabase
-        .from("reports")
-        .select("id", { count: "exact", head: true })
-        .in("status", ["pending", "reviewed"]),
-      supabase.from("stories").select("id", { count: "exact", head: true }).eq("status", "approved"),
-      supabase.from("moderation_logs").select("id", { count: "exact", head: true }),
-    ]);
+  const { since24h, since7d } = getMonitoringWindows();
+
+  const [
+    pendingRes,
+    reportsRes,
+    publishedRes,
+    logsRes,
+    pendingCount,
+    reportsCount,
+    publishedCount,
+    logsCount,
+    last24hCount,
+    last7dCount,
+    usersCount,
+  ] = await Promise.all([
+    supabase
+      .from("stories")
+      .select(STORY_COLUMNS)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabase
+      .from("reports")
+      .select("id, story_id, reason, details, status, created_at, resolved_at")
+      .in("status", ["pending", "reviewed"])
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("stories")
+      .select(STORY_COLUMNS)
+      .eq("status", "approved")
+      .order("approved_at", { ascending: false, nullsFirst: false })
+      .limit(60),
+    supabase
+      .from("moderation_logs")
+      .select("id, story_id, moderator_id, action, notes, created_at")
+      .order("created_at", { ascending: false })
+      .limit(80),
+    supabase.from("stories").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["pending", "reviewed"]),
+    supabase.from("stories").select("id", { count: "exact", head: true }).eq("status", "approved"),
+    supabase.from("moderation_logs").select("id", { count: "exact", head: true }),
+    supabase
+      .from("stories")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since24h),
+    supabase
+      .from("stories")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since7d),
+    supabase.from("profiles").select("id", { count: "exact", head: true }),
+  ]);
 
   const queryError =
     pendingRes.error ?? reportsRes.error ?? publishedRes.error ?? logsRes.error;
@@ -270,6 +299,20 @@ export default async function AdminPage() {
     };
   });
 
+  // Compute top recent emotion from published stories.
+  const emotionTotals = new Map<string, number>();
+  for (const row of publishedRows) {
+    emotionTotals.set(row.emotion, (emotionTotals.get(row.emotion) ?? 0) + 1);
+  }
+  let topEmotion: string | null = null;
+  let topEmotionCount = 0;
+  for (const [emotion, count] of emotionTotals.entries()) {
+    if (count > topEmotionCount) {
+      topEmotionCount = count;
+      topEmotion = emotion;
+    }
+  }
+
   const data: AdminData = {
     pending,
     reports,
@@ -280,6 +323,10 @@ export default async function AdminPage() {
       openReports: reportsCount.count ?? reports.length,
       published: publishedCount.count ?? published.length,
       actionsLogged: logsCount.count ?? logs.length,
+      storiesLast24h: last24hCount.count ?? 0,
+      storiesLast7d: last7dCount.count ?? 0,
+      totalUsers: usersCount.count ?? 0,
+      topEmotion,
     },
   };
 

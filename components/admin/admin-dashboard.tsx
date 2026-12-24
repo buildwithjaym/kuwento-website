@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Activity,
   ArrowUpRight,
   Check,
   CheckCheck,
@@ -20,8 +21,11 @@ import {
   MapPin,
   MessageSquarePlus,
   RefreshCw,
+  Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -41,6 +45,7 @@ import {
   moderateStoryAction,
   resolveReportAction,
 } from "@/app/admin/actions";
+import { getEmotionMeta } from "@/lib/emotions";
 import { formatDateTime, truncate } from "@/lib/format";
 import { placeLabel } from "@/lib/locations";
 import { REPORT_REASONS } from "@/lib/validation";
@@ -86,7 +91,17 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
   // Removal confirmation dialog state
   const [removeTarget, setRemoveTarget] = useState<AdminStory | null>(null);
   const [removeNote, setRemoveNote] = useState("");
+  const [liveMonitor, setLiveMonitor] = useState(false);
+  const [publishedQuery, setPublishedQuery] = useState("");
   const [refreshing, startRefresh] = useTransition();
+
+  useEffect(() => {
+    if (!liveMonitor) return;
+    const timer = window.setInterval(() => {
+      startRefresh(() => router.refresh());
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [liveMonitor, router]);
 
   const pending = useMemo(
     () => data.pending.filter((s) => !done.has(`story:${s.id}`)),
@@ -100,6 +115,15 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
     () => data.published.filter((s) => !done.has(`story:${s.id}`)),
     [data.published, done],
   );
+  const filteredPublished = useMemo(() => {
+    const q = publishedQuery.trim().toLowerCase();
+    if (!q) return published;
+    return published.filter((s) =>
+      [s.title, s.message, s.city, s.province, s.author_username]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(q)),
+    );
+  }, [published, publishedQuery]);
 
   const pendingDelta = data.pending.length - pending.length;
   const reportDelta = data.reports.length - reports.length;
@@ -109,7 +133,15 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
     openReports: Math.max(0, data.stats.openReports - reportDelta),
     published: Math.max(0, data.stats.published - publishedDelta),
     actionsLogged: data.stats.actionsLogged,
+    storiesLast24h: data.stats.storiesLast24h,
+    storiesLast7d: data.stats.storiesLast7d,
+    totalUsers: data.stats.totalUsers,
+    topEmotion: data.stats.topEmotion,
   };
+  const attentionCount = stats.pending + stats.openReports;
+  const topEmotionLabel = stats.topEmotion
+    ? getEmotionMeta(stats.topEmotion).label
+    : "—";
 
   function markDone(key: string) {
     setDone((prev) => {
@@ -267,27 +299,54 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
               anything unsafe. Every action is logged.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => startRefresh(() => router.refresh())}
-            disabled={refreshing}
-            className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full border border-white/12 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-cream/85 transition-colors outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 disabled:opacity-60 sm:self-auto"
-          >
-            <RefreshCw
-              aria-hidden
-              className={cn("size-3.5", refreshing && "animate-spin")}
-            />
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setLiveMonitor((v) => !v)}
+              aria-pressed={liveMonitor}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2.5 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-gold/70",
+                liveMonitor
+                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+                  : "border-white/12 bg-white/[0.03] text-ash hover:border-gold/40 hover:text-gold",
+              )}
+            >
+              <span className="relative flex size-2">
+                {liveMonitor ? (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                ) : null}
+                <span
+                  className={cn(
+                    "relative inline-flex size-2 rounded-full",
+                    liveMonitor ? "bg-emerald-400" : "bg-ash/60",
+                  )}
+                />
+              </span>
+              Live {liveMonitor ? "On (30s)" : "Off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => startRefresh(() => router.refresh())}
+              disabled={refreshing}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-cream/85 transition-colors outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 disabled:opacity-60"
+            >
+              <RefreshCw
+                aria-hidden
+                className={cn("size-3.5", refreshing && "animate-spin")}
+              />
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
         </div>
 
-        {/* Stats */}
+        {/* Stats (clickable to jump to section) */}
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             label="Awaiting review"
             value={stats.pending}
             icon={FileClock}
             highlight={stats.pending > 0}
+            onClick={() => setTab("pending")}
           />
           <StatCard
             label="Open reports"
@@ -295,9 +354,88 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
             icon={Flag}
             highlight={stats.openReports > 0}
             tone="rose"
+            onClick={() => setTab("reports")}
           />
-          <StatCard label="Live kwentos" value={stats.published} icon={ShieldCheck} />
-          <StatCard label="Moderation actions" value={stats.actionsLogged} icon={History} />
+          <StatCard
+            label="Live kwentos"
+            value={stats.published}
+            icon={ShieldCheck}
+            onClick={() => setTab("published")}
+          />
+          <StatCard
+            label="Moderation actions"
+            value={stats.actionsLogged}
+            icon={History}
+            onClick={() => setTab("history")}
+          />
+        </div>
+
+        {/* Simple site health & activity monitoring */}
+        <div className="surface-card animate-rise mt-3 grid gap-3 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex items-center gap-3">
+            <span
+              className={cn(
+                "grid size-9 shrink-0 place-items-center rounded-xl border",
+                attentionCount > 0
+                  ? "border-amber-300/30 bg-amber-400/10 text-amber-200"
+                  : "border-emerald-300/25 bg-emerald-400/10 text-emerald-200",
+              )}
+            >
+              <Activity aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-ash uppercase">
+                Site status
+              </p>
+              <p className="truncate text-sm font-semibold text-cream">
+                {attentionCount > 0
+                  ? `${attentionCount} ${attentionCount === 1 ? "item" : "items"} to check`
+                  : "All clear & healthy"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+              <Clock aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-ash uppercase">
+                New activity
+              </p>
+              <p className="truncate text-sm font-semibold text-cream">
+                {stats.storiesLast24h} today · {stats.storiesLast7d} this week
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-cream/85">
+              <Users aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-ash uppercase">
+                Storytellers
+              </p>
+              <p className="truncate text-sm font-semibold text-cream">
+                {stats.totalUsers} registered
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+              <Sparkles aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-ash uppercase">
+                Top mood
+              </p>
+              <p className="truncate text-sm font-semibold text-cream">
+                {topEmotionLabel}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -696,9 +834,25 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
 
           {tab === "published" ? (
             published.length > 0 ? (
-              <div className="surface-card overflow-hidden rounded-2xl">
-                <ul className="divide-y divide-white/[0.06]">
-                  {published.map((story) => {
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ash"
+                  />
+                  <input
+                    type="search"
+                    value={publishedQuery}
+                    onChange={(e) => setPublishedQuery(e.target.value)}
+                    placeholder="Search live kwentos by text, city, or @username…"
+                    aria-label="Search live kwentos"
+                    className="h-11 w-full rounded-2xl border border-white/10 bg-[#141417] pr-4 pl-11 text-sm text-cream placeholder:text-ash/55 outline-none transition-colors focus:border-gold/60 focus:ring-2 focus:ring-gold/25"
+                  />
+                </div>
+                {filteredPublished.length > 0 ? (
+                  <div className="surface-card overflow-hidden rounded-2xl">
+                    <ul className="divide-y divide-white/[0.06]">
+                      {filteredPublished.map((story) => {
                     const removeKey = `story:${story.id}:removed`;
                     return (
                       <li
@@ -769,6 +923,14 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
                     );
                   })}
                 </ul>
+              </div>
+                ) : (
+                  <EmptyPanel
+                    icon={Search}
+                    title="No matching kwentos."
+                    description="Try a different keyword, city, or username."
+                  />
+                )}
               </div>
             ) : (
               <EmptyPanel
@@ -894,17 +1056,21 @@ function StatCard({
   icon: Icon,
   highlight = false,
   tone = "gold",
+  onClick,
 }: {
   label: string;
   value: number;
   icon: typeof Inbox;
   highlight?: boolean;
   tone?: "gold" | "rose";
+  onClick?: () => void;
 }) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={onClick}
       className={cn(
-        "surface-card rounded-2xl p-4",
+        "surface-card rounded-2xl p-4 text-left transition-all duration-200 outline-none hover:-translate-y-0.5 hover:border-gold/35 focus-visible:ring-2 focus-visible:ring-gold/70",
         highlight && tone === "gold" && "border-gold/35",
         highlight && tone === "rose" && "border-rose-300/30",
       )}
@@ -927,7 +1093,7 @@ function StatCard({
       <p className="mt-2 font-display text-[32px] leading-none font-medium text-cream">
         {value}
       </p>
-    </div>
+    </button>
   );
 }
 

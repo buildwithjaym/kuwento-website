@@ -50,6 +50,10 @@ export interface AdminStats {
   openReports: number;
   published: number;
   actionsLogged: number;
+  storiesLast24h: number;
+  storiesLast7d: number;
+  totalUsers: number;
+  topEmotion: string | null;
 }
 
 export interface AdminData {
