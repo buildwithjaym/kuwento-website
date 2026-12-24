@@ -1,26 +1,401 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-ink: #0b0b0d;
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-cream: var(--cream);
+  --color-ash: var(--ash);
+  --color-line: var(--line);
+
+  --font-sans: var(--font-body-src), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-display-src), Georgia, "Times New Roman", serif;
+  --font-script: var(--font-script-src), "Segoe Script", cursive;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-glow: glow 2.8s ease-in-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
+  --animate-rise: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+
+  @keyframes glow {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.9);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root {
+  --radius: 0.9rem;
+
+  --background: #0b0b0d;
+  --foreground: #f5f1e8;
+  --card: #1b1b1e;
+  --card-foreground: #f5f1e8;
+  --popover: #18181b;
+  --popover-foreground: #f5f1e8;
+  --primary: #ffc629;
+  --primary-foreground: #0b0b0d;
+  --secondary: #1b1b1e;
+  --secondary-foreground: #f5f1e8;
+  --muted: #141416;
+  --muted-foreground: #a0a0a0;
+  --accent: #242428;
+  --accent-foreground: #ffc629;
+  --destructive: #f87171;
+  --border: #2a2a2e;
+  --input: #303034;
+  --ring: #ffc629;
+
+  --gold: #ffc629;
+  --gold-soft: #e5a817;
+  --surface: #141416;
+  --surface-2: #1b1b1e;
+  --cream: #f5f1e8;
+  --ash: #a0a0a0;
+  --line: #303034;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    background-color: #0b0b0d;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  ::selection {
+    background: rgba(255, 198, 41, 0.3);
+    color: #fff;
+  }
+  button,
+  [role="button"],
+  a {
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    input,
+    textarea,
+    select {
+      font-size: inherit;
+    }
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .mb-safe {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .text-gold-gradient {
+    background: linear-gradient(135deg, #ffe08a 0%, #ffc629 45%, #e5a817 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gold-glow {
+    box-shadow:
+      0 0 0 1px rgba(255, 198, 41, 0.35),
+      0 8px 30px -6px rgba(255, 198, 41, 0.45),
+      0 0 60px -20px rgba(255, 198, 41, 0.5);
+  }
+  .surface-card {
+    background: linear-gradient(
+      180deg,
+      rgba(27, 27, 30, 0.96) 0%,
+      rgba(21, 21, 24, 0.96) 100%
+    );
+    border: 1px solid rgba(48, 48, 52, 0.85);
+  }
+  .glass-dark {
+    background: rgba(11, 11, 13, 0.72);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .starfield {
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+      radial-gradient(1px 1px at 28% 8%, rgba(255, 198, 41, 0.7) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 46% 22%, rgba(255, 255, 255, 0.35) 50%, transparent 51%),
+      radial-gradient(1px 1px at 64% 10%, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 82% 26%, rgba(255, 198, 41, 0.6) 50%, transparent 51%),
+      radial-gradient(1px 1px at 92% 6%, rgba(255, 255, 255, 0.45) 50%, transparent 51%),
+      radial-gradient(1px 1px at 8% 44%, rgba(255, 198, 41, 0.45) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 72% 40%, rgba(255, 255, 255, 0.3) 50%, transparent 51%);
+  }
+  .sunset-hills {
+    background:
+      radial-gradient(120% 85% at 50% 100%, rgba(255, 198, 41, 0.32) 0%, rgba(229, 168, 23, 0.12) 32%, transparent 62%),
+      linear-gradient(180deg, #0b0b0d 0%, #100e0b 46%, #2a1e08 78%, #b07c12 100%);
+  }
+  .animate-delay-1 {
+    animation-delay: 70ms;
+  }
+  .animate-delay-2 {
+    animation-delay: 140ms;
+  }
+  .animate-delay-3 {
+    animation-delay: 210ms;
+  }
+  .animate-delay-4 {
+    animation-delay: 280ms;
+  }
+}
+
+/* ---------- MapLibre theming ---------- */
+.maplibregl-map {
+  font-family: var(--font-body-src), ui-sans-serif, system-ui, sans-serif;
+  background: #0b0b0d;
+}
+.maplibregl-ctrl-group {
+  background: rgba(20, 20, 22, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+}
+.maplibregl-ctrl-group button {
+  width: 38px !important;
+  height: 38px !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(1.6);
+  opacity: 0.85;
+}
+.maplibregl-ctrl-attrib {
+  background: rgba(11, 11, 13, 0.65) !important;
+  color: #7c7c84 !important;
+  font-size: 10px !important;
+  border-radius: 8px 0 0 0 !important;
+  backdrop-filter: blur(8px);
+}
+.maplibregl-ctrl-attrib a {
+  color: #9a9aa2 !important;
+}
+.maplibregl-ctrl-bottom-right {
+  bottom: 0;
+  right: 0;
+}
+
+/* Golden map markers */
+.kw-marker {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff3c4 0%, #ffc629 45%, #e5a817 100%);
+  border: 2px solid rgba(11, 11, 13, 0.85);
+  box-shadow:
+    0 0 0 4px rgba(255, 198, 41, 0.16),
+    0 0 18px 4px rgba(255, 198, 41, 0.65);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  position: relative;
+}
+.kw-marker::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 198, 41, 0.55);
+  animation: kw-pulse 2.4s ease-out infinite;
+}
+.kw-marker:hover,
+.kw-marker[data-selected="true"] {
+  transform: scale(1.25);
+  box-shadow:
+    0 0 0 5px rgba(255, 198, 41, 0.25),
+    0 0 28px 8px rgba(255, 198, 41, 0.85);
+}
+.kw-marker[data-selected="true"] {
+  background: #fff7d6;
+}
+.kw-cluster {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: rgba(11, 11, 13, 0.92);
+  border: 2px solid #ffc629;
+  color: #ffc629;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 5px rgba(255, 198, 41, 0.12),
+    0 0 26px 2px rgba(255, 198, 41, 0.38);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.kw-cluster:hover {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 7px rgba(255, 198, 41, 0.16),
+    0 0 34px 4px rgba(255, 198, 41, 0.55);
+}
+@keyframes kw-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kw-marker::after {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Hide default number input spinners for a cleaner dark UI */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Custom scrollbar for the admin tables and lists */
+@media (min-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a2a2e;
+    border-radius: 999px;
+    border: 3px solid #0b0b0d;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a3a40;
+  }
 }
