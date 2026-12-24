@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { ShieldAlert } from "lucide-react";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -119,7 +120,8 @@ export default async function AdminPage() {
     );
   }
 
-  // RLS ensures only admins receive rows from these tables.
+  // Opt into dynamic request-time rendering before reading current timestamps.
+  await connection();
   const { since24h, since7d } = getMonitoringWindows();
 
   const [
