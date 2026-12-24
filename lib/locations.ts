@@ -1,0 +1,371 @@
+import rawPlaces from "@/lib/data/ph-places.json";
+
+export interface PhPlace {
+  city: string;
+  province: string;
+  lat: number;
+  lng: number;
+  region: string;
+}
+
+/**
+ * Every city and municipality in the Philippines (1,644 entries across all
+ * 17 regions, including Isabela City and Lamitan in Basilan), with approximate
+ * coordinates. Derived from Wikipedia's list of cities and municipalities,
+ * with newer provinces (Davao de Oro, Davao Occidental, Dinagat Islands,
+ * Maguindanao del Norte / del Sur) reflected.
+ *
+ * Stored as compact tuples in `lib/data/ph-places.json`:
+ * `[city, province, lat, lng]`.
+ */
+const RAW_PLACES = rawPlaces as unknown as readonly (readonly [
+  string,
+  string,
+  number,
+  number,
+])[];
+
+export const REGION_ORDER = [
+  "NCR",
+  "CAR",
+  "Ilocos",
+  "Cagayan Valley",
+  "Central Luzon",
+  "CALABARZON",
+  "MIMAROPA",
+  "Bicol",
+  "Western Visayas",
+  "Central Visayas",
+  "Eastern Visayas",
+  "Zamboanga Peninsula",
+  "Northern Mindanao",
+  "Caraga",
+  "Davao Region",
+  "SOCCSKSARGEN",
+  "BARMM",
+] as const;
+
+export type PhRegion = (typeof REGION_ORDER)[number];
+
+const PROVINCE_REGION: Record<string, PhRegion> = {
+  // National Capital Region
+  "Metro Manila": "NCR",
+  // Cordillera Administrative Region
+  Abra: "CAR",
+  Apayao: "CAR",
+  Benguet: "CAR",
+  Ifugao: "CAR",
+  Kalinga: "CAR",
+  "Mountain Province": "CAR",
+  // Ilocos Region
+  "Ilocos Norte": "Ilocos",
+  "Ilocos Sur": "Ilocos",
+  "La Union": "Ilocos",
+  Pangasinan: "Ilocos",
+  // Cagayan Valley
+  Batanes: "Cagayan Valley",
+  Cagayan: "Cagayan Valley",
+  Isabela: "Cagayan Valley",
+  "Nueva Vizcaya": "Cagayan Valley",
+  Quirino: "Cagayan Valley",
+  // Central Luzon
+  Aurora: "Central Luzon",
+  Bataan: "Central Luzon",
+  Bulacan: "Central Luzon",
+  "Nueva Ecija": "Central Luzon",
+  Pampanga: "Central Luzon",
+  Tarlac: "Central Luzon",
+  Zambales: "Central Luzon",
+  // CALABARZON
+  Batangas: "CALABARZON",
+  Cavite: "CALABARZON",
+  Laguna: "CALABARZON",
+  Quezon: "CALABARZON",
+  Rizal: "CALABARZON",
+  // MIMAROPA
+  "Occidental Mindoro": "MIMAROPA",
+  "Oriental Mindoro": "MIMAROPA",
+  Marinduque: "MIMAROPA",
+  Palawan: "MIMAROPA",
+  Romblon: "MIMAROPA",
+  // Bicol Region
+  Albay: "Bicol",
+  "Camarines Norte": "Bicol",
+  "Camarines Sur": "Bicol",
+  Catanduanes: "Bicol",
+  Masbate: "Bicol",
+  Sorsogon: "Bicol",
+  // Western Visayas
+  Aklan: "Western Visayas",
+  Antique: "Western Visayas",
+  Capiz: "Western Visayas",
+  Guimaras: "Western Visayas",
+  Iloilo: "Western Visayas",
+  "Negros Occidental": "Western Visayas",
+  // Central Visayas
+  Bohol: "Central Visayas",
+  Cebu: "Central Visayas",
+  "Negros Oriental": "Central Visayas",
+  Siquijor: "Central Visayas",
+  // Eastern Visayas
+  Biliran: "Eastern Visayas",
+  "Eastern Samar": "Eastern Visayas",
+  Leyte: "Eastern Visayas",
+  "Northern Samar": "Eastern Visayas",
+  Samar: "Eastern Visayas",
+  "Southern Leyte": "Eastern Visayas",
+  // Zamboanga Peninsula
+  "Zamboanga del Norte": "Zamboanga Peninsula",
+  "Zamboanga del Sur": "Zamboanga Peninsula",
+  "Zamboanga Sibugay": "Zamboanga Peninsula",
+  // Northern Mindanao
+  Bukidnon: "Northern Mindanao",
+  Camiguin: "Northern Mindanao",
+  "Lanao del Norte": "Northern Mindanao",
+  "Misamis Occidental": "Northern Mindanao",
+  "Misamis Oriental": "Northern Mindanao",
+  // Davao Region
+  "Davao de Oro": "Davao Region",
+  "Davao del Norte": "Davao Region",
+  "Davao del Sur": "Davao Region",
+  "Davao Occidental": "Davao Region",
+  "Davao Oriental": "Davao Region",
+  // SOCCSKSARGEN
+  Cotabato: "SOCCSKSARGEN",
+  Sarangani: "SOCCSKSARGEN",
+  "South Cotabato": "SOCCSKSARGEN",
+  "Sultan Kudarat": "SOCCSKSARGEN",
+  // Caraga
+  "Agusan del Norte": "Caraga",
+  "Agusan del Sur": "Caraga",
+  "Dinagat Islands": "Caraga",
+  "Surigao del Norte": "Caraga",
+  "Surigao del Sur": "Caraga",
+  // Bangsamoro Autonomous Region in Muslim Mindanao
+  Basilan: "BARMM",
+  "Lanao del Sur": "BARMM",
+  "Maguindanao del Norte": "BARMM",
+  "Maguindanao del Sur": "BARMM",
+  Sulu: "BARMM",
+  "Tawi-Tawi": "BARMM",
+  "Cotabato City": "BARMM",
+};
+
+export const PH_PLACES: PhPlace[] = RAW_PLACES.map(
+  ([city, province, lat, lng]) => ({
+    city,
+    province,
+    lat,
+    lng,
+    region: PROVINCE_REGION[province] ?? "Other",
+  }),
+);
+
+export const PH_BOUNDS: [[number, number], [number, number]] = [
+  [116.6, 4.4],
+  [127.2, 21.6],
+];
+
+export const PH_CENTER: [number, number] = [121.9, 12.6];
+
+export function isWithinPhilippines(lat: number, lng: number) {
+  return lat >= 4 && lat <= 22 && lng >= 116 && lng <= 128;
+}
+
+/** Rounds a coordinate pair to ~1.1 km precision so exact GPS is never stored. */
+export function approximateCoords(lat: number, lng: number) {
+  return {
+    latitude: Math.round(lat * 100) / 100,
+    longitude: Math.round(lng * 100) / 100,
+  };
+}
+
+/** Diacritic- and punctuation-insensitive key for matching place names. */
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['\u2019`.]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** "Zamboanga City", "City of Zamboanga" → "zamboanga". */
+function cityKey(value: string): string {
+  return normalizeText(value)
+    .replace(/\bcity of\b/g, " ")
+    .replace(/\bcity\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function provinceKey(value: string): string {
+  return normalizeText(value).replace(/\bprovince\b/g, "").replace(/\s+/g, " ").trim();
+}
+
+const BY_CITY_PROVINCE = new Map<string, PhPlace>();
+const BY_CITY = new Map<string, PhPlace[]>();
+const BY_CITY_KEY_PROVINCE = new Map<string, PhPlace>();
+let PLACE_KEYS: string[] | null = null;
+
+for (const place of PH_PLACES) {
+  BY_CITY_PROVINCE.set(
+    `${normalizeText(place.city)}|${normalizeText(place.province)}`,
+    place,
+  );
+  BY_CITY_KEY_PROVINCE.set(`${cityKey(place.city)}|${provinceKey(place.province)}`, place);
+  const key = cityKey(place.city);
+  const list = BY_CITY.get(key) ?? [];
+  list.push(place);
+  BY_CITY.set(key, list);
+}
+
+/** Normalized "city province region" keys, indexed like PH_PLACES. */
+function searchKeys(): string[] {
+  if (!PLACE_KEYS) {
+    PLACE_KEYS = PH_PLACES.map((place) =>
+      normalizeText(`${place.city} ${place.province} ${place.region}`),
+    );
+  }
+  return PLACE_KEYS;
+}
+
+/**
+ * Search all 1,644 cities and municipalities. Matches city, province, and
+ * region names, ignoring case, accents, and punctuation.
+ */
+export function searchPlaces(rawQuery: string, limit = 80): PhPlace[] {
+  const tokens = normalizeText(rawQuery).split(" ").filter(Boolean);
+  if (tokens.length === 0) return PH_PLACES.slice(0, limit);
+
+  const keys = searchKeys();
+  const matches: { place: PhPlace; score: number; index: number }[] = [];
+
+  for (let index = 0; index < PH_PLACES.length; index += 1) {
+    const place = PH_PLACES[index];
+    const haystack = keys[index];
+    if (!tokens.every((token) => haystack.includes(token))) continue;
+
+    const city = normalizeText(place.city);
+    const province = normalizeText(place.province);
+    const first = tokens[0];
+    let score = 3;
+    if (city.startsWith(first)) score = 0;
+    else if (city.includes(first)) score = 1;
+    else if (province.startsWith(first)) score = 2;
+    matches.push({ place, score, index });
+  }
+
+  matches.sort(
+    (a, b) =>
+      a.score - b.score ||
+      a.place.city.localeCompare(b.place.city) ||
+      a.place.province.localeCompare(b.place.province),
+  );
+  return matches.slice(0, limit).map((match) => match.place);
+}
+
+export function findNearestPlace(lat: number, lng: number): PhPlace | null {
+  let best: PhPlace | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const place of PH_PLACES) {
+    const dLat = place.lat - lat;
+    const dLng = place.lng - lng;
+    const distance = dLat * dLat + dLng * dLng;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = place;
+    }
+  }
+  return best;
+}
+
+/**
+ * Exact place lookup for the share form (city + province chosen from the
+ * picker). Falls back to tolerant matching so legacy or hand-typed names such
+ * as "Zamboanga City" still resolve without their province.
+ */
+export function findPlace(city: string, province = ""): PhPlace | null {
+  const rawCity = city.trim();
+  const rawProvince = province.trim();
+  if (!rawCity) return null;
+
+  if (rawProvince) {
+    const exact = BY_CITY_PROVINCE.get(
+      `${normalizeText(rawCity)}|${normalizeText(rawProvince)}`,
+    );
+    if (exact) return exact;
+
+    const tolerant = BY_CITY_KEY_PROVINCE.get(
+      `${cityKey(rawCity)}|${provinceKey(rawProvince)}`,
+    );
+    if (tolerant) return tolerant;
+  }
+
+  const candidates = BY_CITY.get(cityKey(rawCity)) ?? [];
+  if (candidates.length === 1) return candidates[0];
+
+  if (rawProvince && candidates.length > 1) {
+    const pKey = provinceKey(rawProvince);
+    return (
+      candidates.find((candidate) => provinceKey(candidate.province) === pKey) ?? null
+    );
+  }
+
+  return null;
+}
+
+export interface ResolvedStoryLocation {
+  city: string | null;
+  province: string | null;
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Resolve map coordinates for a story that only has a place name (for
+ * example rows added by hand in the Supabase Table Editor without lat/lng).
+ * Returns null rather than guessing when the name is ambiguous or unknown.
+ */
+export function resolveStoryLocation(
+  city?: string | null,
+  province?: string | null,
+): ResolvedStoryLocation | null {
+  const place = city ? findPlace(city, province ?? "") : null;
+  if (place) {
+    return {
+      city: place.city,
+      province: place.province,
+      latitude: place.lat,
+      longitude: place.lng,
+    };
+  }
+
+  // Only a province is known: pin to the average of its cities/municipalities.
+  if (province) {
+    const pKey = provinceKey(province);
+    const members = PH_PLACES.filter(
+      (candidate) => provinceKey(candidate.province) === pKey,
+    );
+    if (members.length > 0) {
+      const latitude =
+        members.reduce((sum, member) => sum + member.lat, 0) / members.length;
+      const longitude =
+        members.reduce((sum, member) => sum + member.lng, 0) / members.length;
+      return {
+        city: city?.trim() || province,
+        province,
+        latitude: Math.round(latitude * 100) / 100,
+        longitude: Math.round(longitude * 100) / 100,
+      };
+    }
+  }
+
+  return null;
+}
+
+export function placeLabel(city?: string | null, province?: string | null) {
+  if (city && province && city !== province) return `${city}, ${province}`;
+  return city || province || "";
+}
