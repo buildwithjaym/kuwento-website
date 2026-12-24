@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Static vendor assets copied into public/ (e.g. the MapLibre worker).
+    "public/**",
   ]),
 ]);
 
