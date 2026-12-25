@@ -6,6 +6,8 @@
 alter table public.stories
   add column if not exists is_anonymous boolean not null default false;
 
+comment on column public.stories.is_anonymous is 'When true, the author is hidden from public views; moderators can still see the author.';
+
 -- Drop the original 9-arg overload so PostgREST never hits an ambiguous
 -- function call (PGRST203) when p_is_anonymous is omitted.
 drop function if exists public.submit_story(
@@ -149,3 +151,30 @@ left join public.profiles p on p.id = s.author_id
 where s.status = 'approved';
 
 comment on view public.public_stories is 'Public, approved stories with approximate locations and optional anonymity.';
+
+-- Keep public profile story counts aligned with the stories listed there:
+-- anonymous kwentos do not appear on the profile, so they are not counted.
+create or replace view public.public_profiles
+with (security_barrier = true) as
+select
+  p.id,
+  p.username,
+  p.display_name,
+  p.bio,
+  p.created_at,
+  (
+    select count(*)
+      from public.stories s
+     where s.author_id = p.id
+       and s.status = 'approved'
+       and s.is_anonymous = false
+  )::integer as story_count
+from public.profiles p;
+
+comment on view public.public_profiles is 'Public profile cards: username, display name, bio, join date, approved non-anonymous story count.';
+
+grant select on table public.public_stories  to anon, authenticated;
+grant select on table public.public_profiles to anon, authenticated;
+
+-- Make PostgREST pick up the replaced RPC and views immediately.
+notify pgrst, 'reload schema';
