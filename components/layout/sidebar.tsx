@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleEllipsis, Heart } from "lucide-react";
+import { Bookmark, CircleEllipsis, Heart, NotebookPen } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { NAV_ITEMS, isNavActive } from "@/components/layout/nav-items";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,36 @@ export function Sidebar() {
         })}
 
         <div className="mt-auto space-y-2">
+          <Link
+            href="/my-kwentos"
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+              pathname.startsWith("/my-kwentos")
+                ? "bg-gold/10 text-gold"
+                : "text-[#8b8b93] hover:bg-white/[0.04] hover:text-cream",
+            )}
+          >
+            <NotebookPen aria-hidden className="size-[18px]" />
+            My Kwentos
+            {pathname.startsWith("/my-kwentos") ? (
+              <span className="ml-auto size-1.5 rounded-full bg-gold shadow-[0_0_8px_rgba(255,198,41,0.9)]" />
+            ) : null}
+          </Link>
+          <Link
+            href="/saved"
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+              pathname.startsWith("/saved")
+                ? "bg-gold/10 text-gold"
+                : "text-[#8b8b93] hover:bg-white/[0.04] hover:text-cream",
+            )}
+          >
+            <Bookmark aria-hidden className="size-[18px]" />
+            Saved kwentos
+            {pathname.startsWith("/saved") ? (
+              <span className="ml-auto size-1.5 rounded-full bg-gold shadow-[0_0_8px_rgba(255,198,41,0.9)]" />
+            ) : null}
+          </Link>
           <Link
             href="/more"
             className={cn(
