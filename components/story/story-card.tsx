@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { StoryArt } from "@/components/story/story-art";
 import { StoryModal } from "@/components/story/story-modal";
 import { TimeAgo } from "@/components/story/time-ago";
-import { placeLabel } from "@/lib/locations";
+import { placeLabel, storyPlaceHref } from "@/lib/locations";
 import { truncate } from "@/lib/format";
 import type { Story } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ interface StoryCardProps {
 export function StoryCard({ story, className, style, showAuthor }: StoryCardProps) {
   const [open, setOpen] = useState(false);
   const place = placeLabel(story.city, story.province);
+  const placeHref = storyPlaceHref(story.city, story.province);
   const hasTitle = Boolean(story.title?.trim());
 
   return (
@@ -78,8 +80,21 @@ export function StoryCard({ story, className, style, showAuthor }: StoryCardProp
             <div className="mt-auto flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-2.5 text-[11px] text-ash">
               {place ? (
                 <>
-                  <MapPin aria-hidden className="size-3.5 text-gold" />
-                  <span className="truncate">{place}</span>
+                  {placeHref ? (
+                    <Link
+                      href={placeHref}
+                      aria-label={`View kwentos from ${place}`}
+                      className="relative z-20 -my-1 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full py-1 pr-1 text-ash underline-offset-4 transition-colors hover:text-gold hover:underline focus-visible:ring-2 focus-visible:ring-gold/70"
+                    >
+                      <MapPin aria-hidden className="size-3.5 shrink-0 text-gold" />
+                      <span className="truncate">{place}</span>
+                    </Link>
+                  ) : (
+                    <>
+                      <MapPin aria-hidden className="size-3.5 shrink-0 text-gold" />
+                      <span className="truncate">{place}</span>
+                    </>
+                  )}
                   <span className="text-white/25">·</span>
                 </>
               ) : null}
