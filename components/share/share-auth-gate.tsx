@@ -5,24 +5,25 @@ import { BackButton } from "@/components/layout/back-button";
 const PERKS = [
   {
     icon: Zap,
-    title: "Published instantly",
-    body: "Your kwento appears on the map the moment you publish it.",
+    title: "Preview before publishing",
+    body: "Review your kwento, choose your name or go anonymous, then confirm.",
   },
   {
     icon: AtSign,
     title: "Your own storyteller page",
-    body: "kwento.site/your_username collects the kwentos you share.",
+    body: "kwento.site/your_username collects the kwentos you share with your name.",
   },
   {
     icon: ShieldCheck,
     title: "Identity stays private",
-    body: "Only your username is public. Your email is never shown.",
+    body: "Share with your username or post anonymously. Your email is never shown.",
   },
 ] as const;
 
 /**
  * Shown on /share when nobody is signed in. Sharing requires an account so
- * every kwento is tied to a username and the map stays human and spam-free.
+ * every kwento is tied to an accountable profile and the map stays human and
+ * spam-free; the storyteller can still choose to hide their username publicly.
  */
 export function ShareAuthGate() {
   return (
@@ -51,8 +52,9 @@ export function ShareAuthGate() {
             Create an account to share your kwento.
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-ash">
-            Every story on KWENTO is signed with a username — never your real name
-            or email. An account takes less than a minute and keeps the map human.
+            Every story on KWENTO is tied to an account — never your real name
+            or email. Share with your username or post anonymously; an account
+            takes less than a minute and keeps the map human.
           </p>
 
           <ul className="mt-5 space-y-3">
