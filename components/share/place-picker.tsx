@@ -11,6 +11,7 @@ import {
 import {
   PH_PLACES,
   REGION_ORDER,
+  barangayLabel,
   findPlace,
   searchPlaces,
   type PhPlace,
@@ -61,10 +62,6 @@ function fold(value: string) {
     .replace(/['\u2019`.]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-}
-
-function barangayLabel(name: string) {
-  return /^(barangay|brgy\.?)\b/i.test(name) ? name : `Brgy. ${name}`;
 }
 
 const BARANGAY_PREVIEW = 60;
