@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Kaushan_Script, Plus_Jakarta_Sans } from "next/font/google";
 import { AppShell } from "@/components/layout/app-shell";
 import { LaunchSplash } from "@/components/brand/launch-splash";
+import { InstallAppPrompt } from "@/components/pwa/install-app-prompt";
+import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { Toaster } from "@/components/ui/sonner";
 import { CARTO_STYLE_URL } from "@/lib/map-style";
@@ -37,6 +39,27 @@ export const metadata: Metadata = {
   description:
     "KWENTO is an anonymous, location-based storytelling platform for people across the Philippines. Discover stories on the map, share yours, and feel connected.",
   applicationName: "KWENTO",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+    shortcut: "/icons/icon-192.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "KWENTO",
+    statusBarStyle: "black-translucent",
+  },
   keywords: [
     "KWENTO",
     "Filipino stories",
@@ -84,6 +107,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh bg-background font-sans text-foreground">
         <LaunchSplash />
         <SwRegister />
+        <OfflineBanner />
+        <InstallAppPrompt />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink"
