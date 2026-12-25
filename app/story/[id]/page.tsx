@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, EyeOff, MapPin } from "lucide-react";
 import { BackButton } from "@/components/layout/back-button";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { ReportDialogButton } from "@/components/story/report-story";
-import { ShareStoryButton, CopyLinkButton } from "@/components/story/share-story";
+import { SaveStoryButton } from "@/components/story/save-story-button";
+import {
+  CopyLinkButton,
+  PostcardLink,
+  ShareStoryButton,
+} from "@/components/story/share-story";
 import { StoryArt } from "@/components/story/story-art";
 import { getStoryById } from "@/lib/data/stories";
 import { formatStoryDateTime, truncate } from "@/lib/format";
-import { placeLabel } from "@/lib/locations";
+import { placeLabel, storyPlaceHref } from "@/lib/locations";
+import { storyPostcardPath } from "@/lib/postcards";
 
 export const instant = false;
 
@@ -24,6 +30,11 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
 
   const title = story.title?.trim() || truncate(story.message, 56);
   const description = truncate(story.message, 155);
+  const place = placeLabel(story.city, story.province);
+  const postcard = storyPostcardPath(story.id);
+  const imageAlt = `${title} — a KWENTO story from ${
+    place || "the Philippines"
+  }`;
   return {
     title,
     description,
@@ -32,11 +43,23 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
       description,
       type: "article",
       url: `/story/${story.id}`,
+      siteName: "KWENTO",
+      locale: "en_PH",
+      images: [
+        {
+          url: postcard,
+          width: 1200,
+          height: 630,
+          alt: imageAlt,
+          type: "image/png",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} · KWENTO`,
       description,
+      images: [{ url: postcard, alt: imageAlt }],
     },
     alternates: { canonical: `/story/${story.id}` },
   };
@@ -48,6 +71,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
   if (!story) notFound();
 
   const place = placeLabel(story.city, story.province);
+  const placeHref = storyPlaceHref(story.city, story.province);
   const date = formatStoryDateTime(story.approved_at ?? story.created_at);
   const hasTitle = Boolean(story.title?.trim());
   const isShortQuote = !hasTitle && story.message.length <= 140;
@@ -114,7 +138,16 @@ export default async function StoryPage({ params }: StoryPageProps) {
         <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2.5 border-y border-white/[0.07] py-4 text-[13px] text-cream/80">
           <span className="inline-flex items-center gap-2">
             <MapPin aria-hidden className="size-4 text-gold" />
-            {place || "Somewhere in the Philippines"}
+            {place && placeHref ? (
+              <Link
+                href={placeHref}
+                className="underline-offset-4 transition-colors hover:text-gold hover:underline"
+              >
+                {place}
+              </Link>
+            ) : (
+              place || "Somewhere in the Philippines"
+            )}
           </span>
           <span className="inline-flex items-center gap-2">
             <CalendarDays aria-hidden className="size-4 text-gold" />
@@ -127,7 +160,12 @@ export default async function StoryPage({ params }: StoryPageProps) {
             >
               @{story.author_username}
             </Link>
-          ) : null}
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-ash">
+              <EyeOff aria-hidden className="size-4" />
+              Anonymous
+            </span>
+          )}
         </div>
 
         {/* Actions */}
@@ -137,8 +175,10 @@ export default async function StoryPage({ params }: StoryPageProps) {
             title={shareTitle}
             excerpt={truncate(story.message, 120)}
           />
-          <div className="flex items-center justify-center gap-1">
+          <SaveStoryButton story={story} variant="pill" />
+          <div className="flex flex-wrap items-center justify-center gap-1">
             <CopyLinkButton storyId={story.id} />
+            <PostcardLink storyId={story.id} />
             <ReportDialogButton storyId={story.id} />
           </div>
         </div>
