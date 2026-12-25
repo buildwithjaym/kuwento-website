@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  Bookmark,
   ChevronRight,
   Flag,
   Heart,
   HeartHandshake,
   Info,
   LogIn,
+  NotebookPen,
   Route,
   Settings2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { BrandBanner } from "@/components/brand/brand-banner";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { getSessionProfile } from "@/lib/auth";
 import { initials, profileName } from "@/lib/format";
@@ -36,6 +39,18 @@ const MENU_ITEMS = [
     title: "How KWENTO Works",
     subtitle: "Discover, share, connect — step by step.",
     icon: Route,
+  },
+  {
+    href: "/my-kwentos",
+    title: "My Kwentos",
+    subtitle: "Your stories, including anonymous ones only you can see.",
+    icon: NotebookPen,
+  },
+  {
+    href: "/saved",
+    title: "Saved Kwentos",
+    subtitle: "Read offline - stored privately on this device.",
+    icon: Bookmark,
   },
   {
     href: "/more/privacy",
@@ -111,6 +126,13 @@ export default async function MorePage() {
               <SignOutButton compact className="size-9 !px-0" />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href="/my-kwentos"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gold/10 px-4 py-2 text-xs font-bold text-gold ring-1 ring-gold/30 transition-colors hover:bg-gold/15"
+              >
+                <NotebookPen aria-hidden className="size-3.5" />
+                My Kwentos
+              </Link>
               <Link
                 href={`/${session.profile.username}`}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-cream/90 transition-colors hover:border-gold/40 hover:text-gold"
@@ -195,6 +217,8 @@ export default async function MorePage() {
           );
         })}
       </nav>
+
+      <InstallAppCard className="mt-5" />
 
       {!session?.profile?.is_admin ? (
         <p className="mt-5 text-center text-[11px] text-ash/70">
