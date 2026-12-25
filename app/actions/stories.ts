@@ -10,18 +10,9 @@ import {
   findNearestPlace,
   findPlace,
   isWithinPhilippines,
+  manualPlaceCity,
 } from "@/lib/locations";
 import { isBarangayInPlace, loadBarangayData } from "@/lib/barangays";
-
-/** City column is capped at 80 characters in Postgres. */
-function manualCityLabel(placeCity: string, barangay: string | null) {
-  if (!barangay) return placeCity;
-
-  const withPrefix = `Brgy. ${barangay}, ${placeCity}`;
-  if (withPrefix.length <= 80) return withPrefix;
-
-  return `${barangay}, ${placeCity}`.slice(0, 80).trimEnd();
-}
 
 export type SubmitStoryResult =
   | { ok: true; id: string }
@@ -93,7 +84,7 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
       }
     }
 
-    city = manualCityLabel(place.city, barangay);
+    city = manualPlaceCity(place.city, barangay);
     province = place.province;
     latitude = place.lat;
     longitude = place.lng;
