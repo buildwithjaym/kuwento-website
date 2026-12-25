@@ -29,6 +29,8 @@ export interface Story {
   status: StoryStatus | string;
   created_at: string;
   approved_at: string | null;
+  /** Only present on private "My Kwentos" reads for the story owner. */
+  is_anonymous?: boolean;
 }
 
 export interface PublicProfile {
