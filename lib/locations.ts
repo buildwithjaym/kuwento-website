@@ -411,7 +411,202 @@ export function resolveStoryLocation(
   return null;
 }
 
+/** Prefixes a barangay name with "Brgy." without doubling an existing prefix. */
+export function barangayLabel(name: string) {
+  const clean = name.trim();
+  if (!clean) return "";
+  return /^(barangay|brgy\.?)\b/i.test(clean) ? clean : `Brgy. ${clean}`;
+}
+
+/**
+ * City label stored for manual picks: "Brgy. Name, City" when it fits the
+ * 80-character city column, otherwise the raw name capped to the column size.
+ */
+export function manualPlaceCity(placeCity: string, barangay?: string | null) {
+  if (!barangay) return placeCity;
+
+  const withPrefix = `${barangayLabel(barangay)}, ${placeCity}`;
+  if (withPrefix.length <= 80) return withPrefix;
+
+  return `${barangay.trim()}, ${placeCity}`.slice(0, 80).trimEnd();
+}
+
 export function placeLabel(city?: string | null, province?: string | null) {
   if (city && province && city !== province) return `${city}, ${province}`;
   return city || province || "";
+}
+
+/* --------------------------------------------------------------------------
+   Place pages, slugs, and region matching
+   -------------------------------------------------------------------------- */
+
+/** URL-safe slug for a city, municipality, or province name. */
+export function slugifyPlace(value: string): string {
+  return normalizeText(value).replace(/\s+/g, "-");
+}
+
+function placeIdentity(place: PhPlace) {
+  return `${place.city}|${place.province}|${place.lat}|${place.lng}`;
+}
+
+interface PlaceIndex {
+  bySlug: Map<string, PhPlace>;
+  byAlias: Map<string, PhPlace>;
+  slugByIdentity: Map<string, string>;
+}
+
+let PLACE_INDEX: PlaceIndex | null = null;
+
+function getPlaceIndex(): PlaceIndex {
+  if (PLACE_INDEX) return PLACE_INDEX;
+
+  const baseCounts = new Map<string, number>();
+  for (const place of PH_PLACES) {
+    const base = slugifyPlace(place.city);
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+  }
+
+  const bySlug = new Map<string, PhPlace>();
+  const byAlias = new Map<string, PhPlace>();
+  const slugByIdentity = new Map<string, string>();
+
+  for (const place of PH_PLACES) {
+    const base = slugifyPlace(place.city);
+    const provinceSlug = slugifyPlace(place.province);
+    let slug =
+      (baseCounts.get(base) ?? 0) > 1 ? `${base}-${provinceSlug}` : base;
+
+    // Extremely rare extra collision: fall back to province + numeric suffix.
+    if (bySlug.has(slug)) {
+      slug = `${base}-${provinceSlug}`;
+      let suffix = 2;
+      while (bySlug.has(slug)) {
+        slug = `${base}-${provinceSlug}-${suffix}`;
+        suffix += 1;
+      }
+    }
+
+    bySlug.set(slug, place);
+    slugByIdentity.set(placeIdentity(place), slug);
+  }
+
+  // Friendly aliases: "baguio" for Baguio City, "cebu" for Cebu City,
+  // plus explicit "city-province" variants. Only unambiguous aliases are kept.
+  const looseCounts = new Map<string, number>();
+  for (const place of PH_PLACES) {
+    const loose = slugifyPlace(cityKey(place.city));
+    if (loose) looseCounts.set(loose, (looseCounts.get(loose) ?? 0) + 1);
+  }
+
+  for (const place of PH_PLACES) {
+    const loose = slugifyPlace(cityKey(place.city));
+    const aliases = new Set<string>();
+    if (loose && (looseCounts.get(loose) ?? 0) === 1) aliases.add(loose);
+    aliases.add(
+      `${slugifyPlace(place.city)}-${slugifyPlace(place.province)}`,
+    );
+
+    for (const alias of aliases) {
+      if (!bySlug.has(alias) && !byAlias.has(alias)) {
+        byAlias.set(alias, place);
+      }
+    }
+  }
+
+  PLACE_INDEX = { bySlug, byAlias, slugByIdentity };
+  return PLACE_INDEX;
+}
+
+/** Canonical URL slug for a place, e.g. "cebu-city" or "cebu-city-cebu". */
+export function placeSlug(place: PhPlace): string {
+  const index = getPlaceIndex();
+  return (
+    index.slugByIdentity.get(placeIdentity(place)) ??
+    slugifyPlace(place.city)
+  );
+}
+
+/** Resolve a place page slug (canonical or friendly alias) to its place. */
+export function findPlaceBySlug(rawSlug: string): PhPlace | null {
+  const slug = rawSlug.trim().toLowerCase();
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
+  const index = getPlaceIndex();
+  return index.bySlug.get(slug) ?? index.byAlias.get(slug) ?? null;
+}
+
+/**
+ * Resolve the city/municipality a story belongs to. Handles barangay-prefixed
+ * manual labels ("Brgy. Poblacion, Baguio City") and legacy labels whose
+ * province is missing or slightly different.
+ */
+export function resolveStoryPlace(
+  city?: string | null,
+  province?: string | null,
+): PhPlace | null {
+  const rawCity = city?.trim() ?? "";
+  if (!rawCity) return null;
+  const rawProvince = province?.trim() ?? "";
+
+  if (rawProvince) {
+    const direct = findPlace(rawCity, rawProvince);
+    if (direct) return direct;
+  }
+  return findPlace(rawCity, "");
+}
+
+/** Link to a story's place page, or null when it cannot be resolved. */
+export function storyPlaceHref(
+  city?: string | null,
+  province?: string | null,
+): string | null {
+  const place = resolveStoryPlace(city, province);
+  return place ? `/place/${placeSlug(place)}` : null;
+}
+
+/** Whether a story was shared from the given city/municipality. */
+export function storyMatchesPlace(
+  story: { city?: string | null; province?: string | null },
+  place: PhPlace,
+): boolean {
+  const resolved = resolveStoryPlace(story.city, story.province);
+  if (resolved) {
+    return resolved.city === place.city && resolved.province === place.province;
+  }
+
+  const rawCity = normalizeText(story.city ?? "");
+  if (!rawCity) return false;
+  if (!rawCity.includes(normalizeText(place.city))) return false;
+  if (!story.province) return true;
+  return normalizeText(story.province) === normalizeText(place.province);
+}
+
+const REGION_BY_PROVINCE_KEY = new Map(
+  Object.entries(PROVINCE_REGION).map(([province, region]) => [
+    provinceKey(province),
+    region as PhRegion,
+  ]),
+);
+
+/** Region for a province name (accent/case/"Province" suffix tolerant). */
+export function regionForProvince(
+  province?: string | null,
+): PhRegion | null {
+  if (!province?.trim()) return null;
+  return REGION_BY_PROVINCE_KEY.get(provinceKey(province)) ?? null;
+}
+
+/** Region for a story, resolved from its place or province label. */
+export function regionForStory(story: {
+  city?: string | null;
+  province?: string | null;
+}): PhRegion | null {
+  const place = resolveStoryPlace(story.city, story.province);
+  if (place) {
+    const region = regionForProvince(place.province) ?? regionForProvince(place.region);
+    if (region) return region;
+    if ((REGION_ORDER as readonly string[]).includes(place.region)) {
+      return place.region as PhRegion;
+    }
+  }
+  return regionForProvince(story.province);
 }
