@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface SessionProfile {
@@ -11,12 +12,15 @@ export interface SessionProfile {
 }
 
 /**
- * Returns the signed-in auth user + profile (or null). Reading cookies happens
- * at request time, so call this from pages with `instant = false` or inside a
- * Suspense boundary.
+ * Returns the signed-in auth user + profile (or null). Reads cookies at request
+ * time; `connection()` runs first because Supabase Auth compares token expiry
+ * with `Date.now()` internally, which must not execute during prerendering.
+ * Call this inside a `<Suspense>` boundary or on pages with `instant = false`.
  */
 export const getSessionProfile = cache(
   async (): Promise<{ userId: string; email: string | null; profile: SessionProfile | null } | null> => {
+    await connection();
+
     const supabase = await createClient();
     if (!supabase) return null;
 
