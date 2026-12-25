@@ -677,6 +677,13 @@ interface PhilippinesMapProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onRecenterReady?: (fn: () => void) => void;
+  /** Optional camera target from deep links (?place= or ?lat=&lng=). */
+  focus?: {
+    latitude: number;
+    longitude: number;
+    zoom?: number;
+    key: string;
+  } | null;
 }
 
 export function PhilippinesMap({
@@ -685,6 +692,7 @@ export function PhilippinesMap({
   selectedId,
   onSelect,
   onRecenterReady,
+  focus,
 }: PhilippinesMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -1311,6 +1319,34 @@ export function PhilippinesMap({
       essential: true,
     });
   }, [selectedId, stories, ready]);
+
+  /* DEEP-LINK CAMERA FOCUS (?place= from place pages, ?lat=&lng= after publishing) */
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !focus) return;
+
+    const lat = Number(focus.latitude);
+    const lng = Number(focus.longitude);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 4 ||
+      lat > 22 ||
+      lng < 116 ||
+      lng > 128
+    ) {
+      return;
+    }
+
+    map.easeTo({
+      center: [lng, lat],
+      zoom: focus.zoom ?? 9.5,
+      duration: prefersReducedMotion() ? 0 : 1050,
+      easing: easeInOutCubic,
+      essential: true,
+    });
+  }, [focus, ready]);
 
   /* MAP CONTROLS */
 
