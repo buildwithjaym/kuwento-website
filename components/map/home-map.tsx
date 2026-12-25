@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -25,7 +26,12 @@ import {
 import { EmotionIcon } from "@/components/story/emotion-icon";
 import { StoryModal } from "@/components/story/story-modal";
 import { EMOTIONS } from "@/lib/emotions";
-import { placeLabel } from "@/lib/locations";
+import {
+  findPlaceBySlug,
+  placeLabel,
+  placeSlug,
+  type PhPlace,
+} from "@/lib/locations";
 import { truncate } from "@/lib/format";
 import type { Story } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -59,6 +65,89 @@ function emotionKey(value: string) {
 
 function storyTitle(story: Story) {
   return story.title?.trim() || truncate(story.message, 42);
+}
+
+interface MapFocusTarget {
+  latitude: number;
+  longitude: number;
+  zoom?: number;
+  key: string;
+}
+
+interface MapDeepLink {
+  place: PhPlace | null;
+  focus: MapFocusTarget | null;
+}
+
+/**
+ * Parse deep links on the home map: /?place=cebu-city centres a place, and
+ * /?lat=&lng=&zoom= centres a newly published story's approximate area.
+ */
+function parseMapDeepLink(search: string): MapDeepLink {
+  if (!search) return { place: null, focus: null };
+  const params = new URLSearchParams(search);
+
+  const placeParam = params.get("place");
+  if (placeParam) {
+    const place = findPlaceBySlug(placeParam);
+    if (place) {
+      return {
+        place,
+        focus: {
+          latitude: place.lat,
+          longitude: place.lng,
+          zoom: 9.5,
+          key: `place:${place.city}:${place.province}`,
+        },
+      };
+    }
+  }
+
+  const latRaw = params.get("lat");
+  const lngRaw = params.get("lng");
+  if (latRaw === null || lngRaw === null) {
+    return { place: null, focus: null };
+  }
+
+  const lat = Number(latRaw);
+  const lng = Number(lngRaw);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < 4 ||
+    lat > 22 ||
+    lng < 116 ||
+    lng > 128
+  ) {
+    return { place: null, focus: null };
+  }
+
+  const zoomRaw = Number(params.get("zoom"));
+  return {
+    place: null,
+    focus: {
+      latitude: lat,
+      longitude: lng,
+      zoom:
+        Number.isFinite(zoomRaw) && zoomRaw >= 4 && zoomRaw <= 18
+          ? zoomRaw
+          : 11,
+      key: `coords:${lat}:${lng}`,
+    },
+  };
+}
+
+function subscribeToLocationSearch(onStoreChange: () => void) {
+  window.addEventListener("popstate", onStoreChange);
+  return () => window.removeEventListener("popstate", onStoreChange);
+}
+
+function getLocationSearch() {
+  return window.location.search;
+}
+
+function getServerLocationSearch() {
+  return "";
 }
 
 /** Gold notification badge with how many kwentos match a feeling. */
@@ -255,6 +344,20 @@ export function HomeMap({ stories }: HomeMapProps) {
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const filterRowRef = useRef<HTMLDivElement>(null);
 
+  // Read deep-link query params via an external store so SSR/hydration keeps
+  // the cached home page shell unchanged, then centres the map on mount.
+  const locationSearch = useSyncExternalStore(
+    subscribeToLocationSearch,
+    getLocationSearch,
+    getServerLocationSearch,
+  );
+  const deepLink = useMemo(
+    () => parseMapDeepLink(locationSearch),
+    [locationSearch],
+  );
+  const focusedPlace = deepLink.place;
+  const mapFocus = deepLink.focus;
+
   const filtered = useMemo(() => {
     if (emotion === "all") return stories;
 
@@ -358,6 +461,7 @@ export function HomeMap({ stories }: HomeMapProps) {
         emotion={emotion}
         selectedId={selectedId}
         onSelect={setSelectedId}
+        focus={mapFocus}
       />
 
       {/* Ambient sea vignette & warm gold light around the map edges */}
@@ -372,11 +476,23 @@ export function HomeMap({ stories }: HomeMapProps) {
       {/* Header: balanced Philippines status pill + quick actions */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] sm:px-6 md:px-8 md:pt-5">
         <div className="glass-dark animate-rise pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-cream/90 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)]">
-          <span className="relative flex size-2">
+          <span className="relative inline-flex size-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-gold" />
           </span>
-          <span className="font-semibold tracking-tight text-cream">Philippines</span>
+          {focusedPlace ? (
+            <Link
+              href={`/place/${placeSlug(focusedPlace)}`}
+              title={`View all kwentos from ${focusedPlace.city}`}
+              className="font-semibold tracking-tight text-cream underline-offset-4 transition-colors hover:text-gold hover:underline"
+            >
+              {focusedPlace.city}
+            </Link>
+          ) : (
+            <span className="font-semibold tracking-tight text-cream">
+              Philippines
+            </span>
+          )}
           <span className="text-white/25">·</span>
           <span className="text-ash tabular-nums">
             {emotion === "all" ? countLabel : `${filtered.length} ${activeEmotionLabel ?? ""}`}
