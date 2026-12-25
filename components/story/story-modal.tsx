@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, MapPin, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, EyeOff, MapPin, X } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -11,11 +11,17 @@ import {
 } from "@/components/ui/dialog";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { ReportDialogButton } from "@/components/story/report-story";
-import { CopyLinkButton, ShareStoryButton } from "@/components/story/share-story";
+import { SaveStoryButton } from "@/components/story/save-story-button";
+import {
+  CopyLinkButton,
+  PostcardLink,
+  ShareStoryButton,
+} from "@/components/story/share-story";
 import { StoryArt } from "@/components/story/story-art";
 import { getEmotionMeta } from "@/lib/emotions";
 import { formatStoryDateTime, truncate } from "@/lib/format";
-import { placeLabel } from "@/lib/locations";
+import { placeLabel, storyPlaceHref } from "@/lib/locations";
+import { useIsOnline } from "@/lib/pwa";
 import type { Story } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -31,10 +37,12 @@ interface StoryModalProps {
  * for direct links and sharing.
  */
 export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
+  const online = useIsOnline();
   if (!story) return null;
 
   const meta = getEmotionMeta(story.emotion, story.custom_emotion);
   const place = placeLabel(story.city, story.province);
+  const placeHref = storyPlaceHref(story.city, story.province);
   const date = formatStoryDateTime(story.approved_at ?? story.created_at);
   const title = story.title?.trim() ?? "";
   const hasTitle = title.length > 0;
@@ -115,10 +123,21 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
 
           {/* Meta */}
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-white/[0.07] py-3.5 text-[12.5px] text-cream/80">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin aria-hidden className="size-3.5 text-gold" />
-              {place || "Somewhere in the Philippines"}
-            </span>
+            {place && placeHref ? (
+              <Link
+                href={placeHref}
+                onClick={() => onOpenChange(false)}
+                className="inline-flex items-center gap-1.5 underline-offset-4 transition-colors hover:text-gold hover:underline"
+              >
+                <MapPin aria-hidden className="size-3.5 text-gold" />
+                {place}
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin aria-hidden className="size-3.5 text-gold" />
+                {place || "Somewhere in the Philippines"}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays aria-hidden className="size-3.5 text-gold" />
               {date}
@@ -132,7 +151,8 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
                 @{story.author_username}
               </Link>
             ) : (
-              <span className="inline-flex items-center gap-1 text-ash">
+              <span className="inline-flex items-center gap-1.5 text-ash">
+                <EyeOff aria-hidden className="size-3.5" />
                 Anonymous
               </span>
             )}
@@ -145,19 +165,32 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
               title={shareTitle}
               excerpt={truncate(story.message, 120)}
             />
+            <SaveStoryButton story={story} variant="pill" />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-0.5">
+              <div className="flex flex-wrap items-center gap-0.5">
                 <CopyLinkButton storyId={story.id} />
+                <PostcardLink storyId={story.id} />
                 <ReportDialogButton storyId={story.id} />
               </div>
-              <Link
-                href={`/story/${story.id}`}
-                onClick={() => onOpenChange(false)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/[0.08] px-3.5 py-2 text-xs font-bold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]"
-              >
-                Open full page
-                <ArrowUpRight aria-hidden className="size-3.5" />
-              </Link>
+              {online ? (
+                <Link
+                  href={`/story/${story.id}`}
+                  onClick={() => onOpenChange(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/[0.08] px-3.5 py-2 text-xs font-bold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]"
+                >
+                  Open full page
+                  <ArrowUpRight aria-hidden className="size-3.5" />
+                </Link>
+              ) : (
+                <a
+                  href={`/story/${story.id}`}
+                  onClick={() => onOpenChange(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/[0.08] px-3.5 py-2 text-xs font-bold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]"
+                >
+                  Open full page
+                  <ArrowUpRight aria-hidden className="size-3.5" />
+                </a>
+              )}
             </div>
           </div>
         </div>
