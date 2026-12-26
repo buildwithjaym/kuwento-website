@@ -55,6 +55,12 @@
   --animate-splash-letter: splash-letter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-splash-swoosh: splash-swoosh 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
   --animate-splash-bar: splash-bar 1.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-msg-in: msg-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-reaction-pop: reaction-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-reaction-burst: reaction-burst 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-picker-in: picker-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-reply-in: reply-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-message-flash: message-flash 1.15s ease-out both;
 
   @keyframes glow {
     0%,
@@ -145,6 +151,76 @@
     }
     to {
       width: 100%;
+    }
+  }
+  @keyframes msg-in {
+    from {
+      opacity: 0;
+      transform: translateY(7px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes reaction-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.72) rotate(-6deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.12) rotate(2deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes reaction-burst {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, 4px) scale(0.5) rotate(-8deg);
+    }
+    25% {
+      opacity: 1;
+      transform: translate(-50%, -8px) scale(1.12) rotate(4deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -42px) scale(0.92) rotate(12deg);
+    }
+  }
+  @keyframes picker-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.88);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes reply-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes message-flash {
+    0% {
+      box-shadow:
+        0 0 0 1px rgba(255, 198, 41, 0.75),
+        0 0 0 5px rgba(255, 198, 41, 0.28);
+    }
+    100% {
+      box-shadow:
+        0 0 0 1px rgba(255, 198, 41, 0),
+        0 0 0 5px rgba(255, 198, 41, 0);
     }
   }
 }
@@ -286,6 +362,16 @@
   }
   .animate-delay-4 {
     animation-delay: 280ms;
+  }
+  .animate-picker-in {
+    transform-origin: 50% 100%;
+  }
+  .reaction-dock-icon {
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 180ms ease,
+      box-shadow 180ms ease;
+    will-change: transform;
   }
 }
 
