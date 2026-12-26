@@ -5,7 +5,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SPLASH_KEY = "kwento:splash-seen";
-const LETTERS = ["K", "W", "E", "N", "T", "O"] as const;
+const LETTERS = ["L", "e", "t", "I", "t", "O", "u", "t"] as const;
 
 /**
  * Branded entry animation shown once per browser session (~2.1s),
@@ -96,11 +96,11 @@ export function LaunchSplash() {
       {/* Center logo & wordmark animation */}
       <div className="relative flex flex-col items-center text-center">
         <div className="relative inline-flex items-center">
-          <div className="flex items-baseline gap-0.5 font-script text-6xl tracking-tight sm:text-7xl">
+          <div className="flex items-baseline gap-0 font-script text-5xl tracking-tight sm:text-7xl">
             {LETTERS.map((letter, index) => (
               <span
                 key={letter + index}
-                style={{ animationDelay: `${index * 85}ms` }}
+                style={{ animationDelay: `${index * 55}ms` }}
                 className="animate-splash-letter text-gold-gradient inline-block drop-shadow-[0_6px_28px_rgba(255,198,41,0.35)]"
               >
                 {letter}
@@ -119,7 +119,7 @@ export function LaunchSplash() {
           aria-hidden
           viewBox="0 0 200 14"
           preserveAspectRatio="none"
-          className="-mt-2 h-3.5 w-[210px] text-gold sm:w-[250px]"
+          className="-mt-2 h-3.5 w-[200px] text-gold sm:w-[270px]"
         >
           <path
             d="M4 9 C 52 1, 120 1, 196 7"
