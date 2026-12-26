@@ -9,7 +9,7 @@ const LETTERS = ["K", "W", "E", "N", "T", "O"] as const;
 
 /**
  * Branded entry animation shown once per browser session (~2.1s),
- * revealing the KWENTO wordmark, swoosh, and developer credit before
+ * revealing the story wordmark, swoosh, and developer credit before
  * smoothly fading into the interactive Philippines map.
  */
 export function LaunchSplash() {
@@ -69,7 +69,7 @@ export function LaunchSplash() {
   return (
     <div
       role="status"
-      aria-label="Loading KWENTO"
+      aria-label="Loading LetItOut"
       className={cn(
         "fixed inset-0 z-[120] flex flex-col items-center justify-between overflow-hidden bg-[#08080b] px-6 py-10 transition-opacity duration-500",
         phase === "fading" ? "pointer-events-none opacity-0" : "opacity-100",
