@@ -1098,7 +1098,7 @@ export function PhilippinesMap({
             }
           });
 
-          /* RIGHT-CLICK A STORY PIN: PRIVATE MESSAGE ITS AUTHOR */
+          /* RIGHT-CLICK A STORY PIN: OPEN ITS PUBLIC MESSAGE THREAD */
 
           map.on("contextmenu", "story-hit", (event) => {
             event.preventDefault();
@@ -1482,7 +1482,7 @@ interface MapStoryPanelProps {
   story: Story | null;
   onClose: () => void;
   onOpen: (story: Story) => void;
-  /** Opens the private message composer for this story's author. */
+  /** Opens the public message thread for this story. */
   onMessage?: (story: Story) => void;
 }
 
@@ -1548,12 +1548,12 @@ export function MapStoryPanel({
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        {story.author_username && onMessage ? (
+        {onMessage ? (
           <button
             type="button"
             onClick={() => onMessage(story)}
-            aria-label={`Message @${story.author_username} privately`}
-            title={`Message @${story.author_username} privately`}
+            aria-label="Open messages on this story"
+            title="Open messages on this story"
             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-gold/30 bg-gold/[0.08] px-3.5 py-2 text-xs font-semibold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/[0.14] focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
           >
             <MessageCircle
@@ -1561,7 +1561,7 @@ export function MapStoryPanel({
               className="size-3.5 shrink-0"
               strokeWidth={2.3}
             />
-            Message
+            Messages
           </button>
         ) : null}
 
