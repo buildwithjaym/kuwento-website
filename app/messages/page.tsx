@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  Bell,
   EyeOff,
   Inbox,
-  Lock,
   LogIn,
   MessageCircle,
   ShieldCheck,
@@ -19,7 +19,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Messages",
   description:
-    "Private messages people sent you about your stories on LetItOut. Only you can read them.",
+    "Get notified when people reply on your LetItOut story threads. Anyone can read and reply on the story; only you get these notifications.",
 };
 
 export default async function MessagesPage() {
@@ -45,28 +45,28 @@ export default async function MessagesPage() {
           />
           <div className="relative">
             <div className="grid size-14 place-items-center rounded-2xl border border-gold/35 bg-gold/10 text-gold shadow-[0_0_36px_-10px_rgba(255,198,41,0.7)]">
-              <Lock aria-hidden className="size-6" strokeWidth={2.2} />
+              <Bell aria-hidden className="size-6" strokeWidth={2.2} />
             </div>
             <h2 className="mt-5 font-display text-[27px] leading-[1.15] font-medium tracking-tight text-cream sm:text-4xl">
-              Sign in to read your private messages.
+              Sign in to see who replied to your stories.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ash">
-              When someone reads one of your stories and wants to reach you,
-              they can send a private message through LetItOut. Only you will
-              see it — never the public.
+              When someone posts on one of your story threads, you&apos;ll get
+              a notification here. The thread itself is public, so anyone can
+              read it and reply.
             </p>
 
             <ul className="mt-5 space-y-3 text-[13px] leading-relaxed text-ash">
               <li className="flex items-start gap-3">
                 <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-gold">
-                  <Lock aria-hidden className="size-4" />
+                  <MessageCircle aria-hidden className="size-4" />
                 </span>
                 <span>
                   <strong className="block text-sm font-semibold text-cream">
-                    Private, one-to-one
+                    Public threads, private notifications
                   </strong>
-                  No public comments or threads — messages are for your eyes
-                  only.
+                  Replies are visible on the story for everyone. This inbox is
+                  your private heads-up — only you.
                 </span>
               </li>
               <li className="flex items-start gap-3">
@@ -75,10 +75,10 @@ export default async function MessagesPage() {
                 </span>
                 <span>
                   <strong className="block text-sm font-semibold text-cream">
-                    Anonymous senders stay anonymous
+                    Anonymous stories included
                   </strong>
-                  Someone can choose to hide their username when they write to
-                  you.
+                  Even anonymous stories can receive messages. Your identity
+                  stays hidden on the story, and replies still reach you here.
                 </span>
               </li>
               <li className="flex items-start gap-3">
@@ -89,7 +89,7 @@ export default async function MessagesPage() {
                   <strong className="block text-sm font-semibold text-cream">
                     Blocked words never get through
                   </strong>
-                  Hurtful or abusive language is stopped before it is sent.
+                  Hurtful or abusive language is stopped before it is posted.
                 </span>
               </li>
             </ul>
@@ -134,20 +134,20 @@ export default async function MessagesPage() {
 
       <header className="mt-4">
         <p className="text-[11px] font-semibold tracking-[0.16em] text-gold/85 uppercase">
-          Private to you
+          Your story activity
         </p>
         <h2 className="mt-1.5 font-display text-[30px] leading-[1.1] font-medium tracking-tight text-cream sm:text-4xl">
-          Your messages.
+          Replies on your stories.
         </h2>
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-ash">
-          Private notes sent to{" "}
+          Messages people post on the public threads for stories shared by{" "}
           <Link
             href={`/${profile.username}`}
             className="font-semibold text-gold/90 underline-offset-4 hover:text-gold hover:underline"
           >
             @{profile.username}
-          </Link>{" "}
-          about the stories you&apos;ve shared. No one else can read them.
+          </Link>
+          . Anyone can read and reply on the story; only you get notified here.
           {unreadCount > 0 ? (
             <>
               {" "}
@@ -160,21 +160,18 @@ export default async function MessagesPage() {
       </header>
 
       {reachable && ready ? (
-        <MessagesInbox
-          initialMessages={messages}
-          viewerUsername={profile.username}
-        />
+        <MessagesInbox initialMessages={messages} />
       ) : reachable ? (
         <div className="surface-card animate-rise mt-5 rounded-3xl px-6 py-10 text-center">
           <div className="mx-auto grid size-14 place-items-center rounded-full border border-gold/25 bg-gold/10 text-gold">
             <Inbox aria-hidden className="size-6" />
           </div>
           <p className="mt-4 font-display text-xl leading-snug text-cream">
-            Private messages aren&apos;t switched on yet.
+            Story messages aren&apos;t switched on yet.
           </p>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ash">
-            Messages will start arriving here once the site owner finishes
-            enabling them. Your stories and drafts are unaffected.
+            Once the site owner enables story threads, replies on your stories
+            will appear here. Your stories and drafts are unaffected.
           </p>
           <Link
             href="/my-kwentos"
