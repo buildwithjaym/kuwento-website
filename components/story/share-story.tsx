@@ -28,8 +28,8 @@ export function ShareStoryButton({
   async function handleShare() {
     const url = storyUrl(storyId);
     const shareTitle = title?.trim()
-      ? `${title.trim()} · KWENTO`
-      : "A kwento from KWENTO";
+      ? `${title.trim()} · LetItOut`
+      : "A story from LetItOut";
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -47,7 +47,7 @@ export function ShareStoryButton({
     const ok = await copyText(url);
     if (ok) {
       toast.success("Link copied to clipboard", {
-        description: "Share this kwento with anyone.",
+        description: "Share this story with anyone.",
       });
     } else {
       toast.error("Couldn't copy the link. Please copy it from the address bar.");
