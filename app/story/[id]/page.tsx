@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, EyeOff, MapPin } from "lucide-react";
 import { BackButton } from "@/components/layout/back-button";
-import { StoryMessageButton } from "@/components/messages/story-message-button";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { ReportDialogButton } from "@/components/story/report-story";
 import { SaveStoryButton } from "@/components/story/save-story-button";
@@ -13,6 +12,8 @@ import {
   ShareStoryButton,
 } from "@/components/story/share-story";
 import { StoryArt } from "@/components/story/story-art";
+import { StoryThread } from "@/components/thread/story-thread";
+import { getStoryThread } from "@/lib/data/messages";
 import { getStoryById } from "@/lib/data/stories";
 import { formatStoryDateTime, truncate } from "@/lib/format";
 import { placeLabel, storyPlaceHref } from "@/lib/locations";
@@ -71,6 +72,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
   const story = await getStoryById(id);
   if (!story) notFound();
 
+  const initialThread = await getStoryThread(story.id);
   const place = placeLabel(story.city, story.province);
   const placeHref = storyPlaceHref(story.city, story.province);
   const date = formatStoryDateTime(story.approved_at ?? story.created_at);
@@ -177,7 +179,6 @@ export default async function StoryPage({ params }: StoryPageProps) {
             excerpt={truncate(story.message, 120)}
           />
           <SaveStoryButton story={story} variant="pill" />
-          <StoryMessageButton story={story} />
           <div className="flex flex-wrap items-center justify-center gap-1">
             <CopyLinkButton storyId={story.id} />
             <PostcardLink storyId={story.id} />
@@ -185,10 +186,15 @@ export default async function StoryPage({ params }: StoryPageProps) {
           </div>
         </div>
 
+        {/* Public message thread */}
+        <div className="mt-7">
+          <StoryThread storyId={story.id} initial={initialThread} />
+        </div>
+
         <p className="mt-6 text-center text-[11px] leading-relaxed text-ash/70">
-          LetItOut is a space for honest stories. No public comments, no likes —
-          just stories that connect us, and private messages when someone wants
-          to reach you.
+          LetItOut is a space for honest stories. No likes or followers — just
+          stories that connect us, and public message threads where anyone can
+          reply kindly, with a username or anonymously.
         </p>
       </div>
     </article>
