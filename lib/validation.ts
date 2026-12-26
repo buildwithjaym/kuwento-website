@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  PROFANITY_ERROR,
+  PROFANITY_STORY_ERROR,
+  hasProfanity,
+} from "@/lib/profanity";
 import { EMOTION_VALUES } from "@/lib/types";
 
 export const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
@@ -14,15 +19,21 @@ export const RESERVED_USERNAMES = new Set([
   "guidelines",
   "home",
   "how-it-works",
+  "inbox",
   "kwento",
+  "letitout",
   "login",
   "logout",
   "map",
+  "messages",
   "moderator",
   "more",
+  "notes",
   "official",
+  "pieces",
   "privacy",
   "random",
+  "rants",
   "report",
   "settings",
   "share",
@@ -33,6 +44,7 @@ export const RESERVED_USERNAMES = new Set([
   "story",
   "support",
   "system",
+  "thoughts",
   "null",
   "undefined",
   "new",
@@ -70,6 +82,9 @@ export const REPORT_REASON_VALUES = [
   "other",
 ] as const;
 
+export const MESSAGE_MIN_LENGTH = 1;
+export const MESSAGE_MAX_LENGTH = 500;
+
 export const storySubmissionSchema = z
   .object({
     title: z
@@ -80,8 +95,8 @@ export const storySubmissionSchema = z
     message: z
       .string()
       .trim()
-      .min(10, "Your kwento needs at least 10 characters.")
-      .max(1500, "Keep your kwento under 1,500 characters."),
+      .min(10, "Your story needs at least 10 characters.")
+      .max(1500, "Keep your story under 1,500 characters."),
     emotion: z.enum(EMOTION_VALUES),
     customEmotion: z
       .string()
@@ -90,7 +105,10 @@ export const storySubmissionSchema = z
       .nullish(),
     /** When true, the author is hidden from public views and profile pages. */
     isAnonymous: z.boolean().default(false),
-    locationMode: z.enum(["approximate", "manual", "none"]),
+    /** Every story must carry an approximate place so it can be pinned. */
+    locationMode: z.enum(["approximate", "manual"], {
+      error: "Add an approximate place before publishing.",
+    }),
     city: z.string().trim().max(80).nullish(),
     barangay: z.string().trim().max(60).nullish(),
     province: z.string().trim().max(80).nullish(),
@@ -105,12 +123,33 @@ export const storySubmissionSchema = z
         message: "Name the feeling in a word or two.",
       });
     }
+    if (hasProfanity(value.message)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["message"],
+        message: PROFANITY_STORY_ERROR,
+      });
+    }
+    if (value.title && hasProfanity(value.title)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["title"],
+        message: PROFANITY_STORY_ERROR,
+      });
+    }
+    if (value.customEmotion && hasProfanity(value.customEmotion)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["customEmotion"],
+        message: PROFANITY_STORY_ERROR,
+      });
+    }
     if (value.locationMode === "manual") {
-      if (!value.city?.trim()) {
+      if (!value.city?.trim() || !value.province?.trim()) {
         ctx.addIssue({
           code: "custom",
           path: ["city"],
-          message: "Choose a city or province.",
+          message: "Choose a city or province to place your story.",
         });
       }
       if (value.latitude == null || value.longitude == null) {
@@ -133,6 +172,33 @@ export const storySubmissionSchema = z
   });
 
 export type StorySubmissionInput = z.infer<typeof storySubmissionSchema>;
+
+/** Private message sent to a storyteller from the map or a story page. */
+export const messageSchema = z
+  .object({
+    storyId: z.string().min(1, "Story not found.").max(64),
+    body: z
+      .string()
+      .trim()
+      .min(MESSAGE_MIN_LENGTH, "Write a short message first.")
+      .max(
+        MESSAGE_MAX_LENGTH,
+        `Keep your message under ${MESSAGE_MAX_LENGTH} characters.`,
+      ),
+    /** When true, the recipient cannot see the sender's username. */
+    isAnonymous: z.boolean().default(false),
+  })
+  .superRefine((value, ctx) => {
+    if (hasProfanity(value.body)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: PROFANITY_ERROR,
+      });
+    }
+  });
+
+export type MessageInput = z.infer<typeof messageSchema>;
 
 export const reportSchema = z.object({
   storyId: z.string().min(1),
