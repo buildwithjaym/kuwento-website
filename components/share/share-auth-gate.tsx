@@ -6,12 +6,12 @@ const PERKS = [
   {
     icon: Zap,
     title: "Preview before publishing",
-    body: "Review your kwento, choose your name or go anonymous, then confirm.",
+    body: "Review your story, choose your name or go anonymous, then confirm.",
   },
   {
     icon: AtSign,
     title: "Your own storyteller page",
-    body: "kwento.site/your_username collects the kwentos you share with your name.",
+    body: "letitout.site/your_username collects the stories you share with your name.",
   },
   {
     icon: ShieldCheck,
@@ -22,7 +22,7 @@ const PERKS = [
 
 /**
  * Shown on /share when nobody is signed in. Sharing requires an account so
- * every kwento is tied to an accountable profile and the map stays human and
+ * every story is tied to an accountable profile and the map stays human and
  * spam-free; the storyteller can still choose to hide their username publicly.
  */
 export function ShareAuthGate() {
@@ -31,7 +31,7 @@ export function ShareAuthGate() {
       <div className="flex items-center justify-between">
         <BackButton fallbackHref="/" />
         <h1 className="text-[15px] font-semibold tracking-tight text-cream">
-          Share Your Kwento
+          Share Your Story
         </h1>
         <span className="grid size-10 place-items-center text-gold" aria-hidden>
           <UserPlus className="size-5" />
@@ -49,10 +49,10 @@ export function ShareAuthGate() {
             <Lock aria-hidden className="size-6" strokeWidth={2.2} />
           </div>
           <h2 className="mt-5 font-display text-[27px] leading-[1.15] font-medium tracking-tight text-cream sm:text-4xl">
-            Create an account to share your kwento.
+            Create an account to share your story.
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-ash">
-            Every story on KWENTO is tied to an account — never your real name
+            Every story on LetItOut is tied to an account — never your real name
             or email. Share with your username or post anonymously; an account
             takes less than a minute and keeps the map human.
           </p>
