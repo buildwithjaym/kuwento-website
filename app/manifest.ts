@@ -9,10 +9,10 @@ const ICON_192 = {
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "KWENTO - Every place has a story.",
-    short_name: "KWENTO",
+    name: "LetItOut - Every place has a story.",
+    short_name: "LetItOut",
     description:
-      "Anonymous, location-based Filipino storytelling. Read kwentos from across the Philippines - even offline.",
+      "Anonymous, location-based Filipino storytelling. Read stories from across the Philippines - even offline.",
     lang: "en-PH",
     dir: "ltr",
     start_url: "/",
@@ -51,23 +51,23 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: "Saved kwentos",
+        name: "Saved stories",
         short_name: "Saved",
-        description: "Read the kwentos you saved for offline reading.",
+        description: "Read the stories you saved for offline reading.",
         url: "/saved",
         icons: [{ ...ICON_192, purpose: "any" }],
       },
       {
-        name: "Random kwento",
+        name: "Random story",
         short_name: "Random",
-        description: "Get surprised by a random Filipino kwento.",
+        description: "Get surprised by a random Filipino story.",
         url: "/random",
         icons: [{ ...ICON_192, purpose: "any" }],
       },
       {
-        name: "Share your kwento",
+        name: "Share your story",
         short_name: "Share",
-        description: "Write and share your own kwento.",
+        description: "Write and share your own story.",
         url: "/share",
         icons: [{ ...ICON_192, purpose: "any" }],
       },
