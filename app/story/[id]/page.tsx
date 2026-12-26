@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, EyeOff, MapPin } from "lucide-react";
 import { BackButton } from "@/components/layout/back-button";
+import { StoryMessageButton } from "@/components/messages/story-message-button";
 import { EmotionBadge } from "@/components/story/emotion-badge";
 import { ReportDialogButton } from "@/components/story/report-story";
 import { SaveStoryButton } from "@/components/story/save-story-button";
@@ -32,18 +33,18 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
   const description = truncate(story.message, 155);
   const place = placeLabel(story.city, story.province);
   const postcard = storyPostcardPath(story.id);
-  const imageAlt = `${title} — a KWENTO story from ${
+  const imageAlt = `${title} — a LetItOut story from ${
     place || "the Philippines"
   }`;
   return {
     title,
     description,
     openGraph: {
-      title: `${title} · KWENTO`,
+      title: `${title} · LetItOut`,
       description,
       type: "article",
       url: `/story/${story.id}`,
-      siteName: "KWENTO",
+      siteName: "LetItOut",
       locale: "en_PH",
       images: [
         {
@@ -57,7 +58,7 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
     },
     twitter: {
       card: "summary_large_image",
-      title: `${title} · KWENTO`,
+      title: `${title} · LetItOut`,
       description,
       images: [{ url: postcard, alt: imageAlt }],
     },
@@ -176,6 +177,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
             excerpt={truncate(story.message, 120)}
           />
           <SaveStoryButton story={story} variant="pill" />
+          <StoryMessageButton story={story} />
           <div className="flex flex-wrap items-center justify-center gap-1">
             <CopyLinkButton storyId={story.id} />
             <PostcardLink storyId={story.id} />
@@ -184,8 +186,9 @@ export default async function StoryPage({ params }: StoryPageProps) {
         </div>
 
         <p className="mt-6 text-center text-[11px] leading-relaxed text-ash/70">
-          KWENTO is a space for anonymous stories. No comments, no likes — just
-          stories that connect us.
+          LetItOut is a space for honest stories. No public comments, no likes —
+          just stories that connect us, and private messages when someone wants
+          to reach you.
         </p>
       </div>
     </article>
