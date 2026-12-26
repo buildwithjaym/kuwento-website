@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, EyeOff, MapPin, MessageCircle, X } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   ShareStoryButton,
 } from "@/components/story/share-story";
 import { StoryArt } from "@/components/story/story-art";
+import { StoryThreadDialog } from "@/components/thread/story-thread-dialog";
 import { getEmotionMeta } from "@/lib/emotions";
 import { formatStoryDateTime, truncate } from "@/lib/format";
 import { placeLabel, storyPlaceHref } from "@/lib/locations";
@@ -29,8 +31,6 @@ interface StoryModalProps {
   story: Story | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called when the reader chooses to message the story's author privately. */
-  onMessage?: (story: Story) => void;
 }
 
 /**
@@ -42,9 +42,9 @@ export function StoryModal({
   story,
   open,
   onOpenChange,
-  onMessage,
 }: StoryModalProps) {
   const online = useIsOnline();
+  const [threadOpen, setThreadOpen] = useState(false);
   if (!story) return null;
 
   const meta = getEmotionMeta(story.emotion, story.custom_emotion);
@@ -57,7 +57,14 @@ export function StoryModal({
   const shareTitle = hasTitle ? title : truncate(story.message, 60);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setThreadOpen(false);
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent
         showCloseButton={false}
         className={cn(
@@ -173,19 +180,14 @@ export function StoryModal({
               excerpt={truncate(story.message, 120)}
             />
             <SaveStoryButton story={story} variant="pill" />
-            {story.author_username && onMessage ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenChange(false);
-                  onMessage(story);
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/[0.08] px-5 py-3 text-sm font-semibold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/[0.14] focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
-              >
-                <MessageCircle aria-hidden className="size-4" strokeWidth={2.2} />
-                Message @{story.author_username} privately
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => setThreadOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/[0.08] px-5 py-3 text-sm font-semibold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/[0.14] focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
+            >
+              <MessageCircle aria-hidden className="size-4" strokeWidth={2.2} />
+              Messages on this story
+            </button>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-0.5">
                 <CopyLinkButton storyId={story.id} />
@@ -216,5 +218,12 @@ export function StoryModal({
         </div>
       </DialogContent>
     </Dialog>
+
+    <StoryThreadDialog
+      story={story}
+      open={threadOpen}
+      onOpenChange={setThreadOpen}
+    />
+    </>
   );
 }
