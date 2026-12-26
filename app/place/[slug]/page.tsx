@@ -315,8 +315,8 @@ export default async function PlacePage({ params }: PlacePageProps) {
       </section>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-ash/70">
-        LetItOut is a space for anonymous stories. No comments, no likes — just
-        stories that connect us.
+        LetItOut is a space for anonymous stories. No likes or followers — just
+        stories that connect us, with a public thread on every story.
       </p>
     </div>
   );
