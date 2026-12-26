@@ -55,7 +55,7 @@ export function ExploreView({ stories, reachable }: ExploreViewProps) {
             Explore
           </h1>
           <p className="mt-2 text-[13px] text-ash">
-            Anonymous kwentos from across the Philippines.
+            Anonymous Stories from across the Philippines.
           </p>
         </div>
         <button
@@ -178,17 +178,17 @@ export function ExploreView({ stories, reachable }: ExploreViewProps) {
           </div>
           <h2 className="mt-4 font-display text-xl text-cream">
             {databaseIsEmpty
-              ? "No kwentos here yet."
+              ? "No stories here yet."
               : "No stories found."}
           </h2>
           <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ash">
             {databaseIsEmpty
               ? reachable === false
                 ? "Stories can't be loaded right now. Please check back in a moment."
-                : "Every place has a story — maybe yours will be the first. Share a kwento and it appears here the moment you publish."
+                : "Every place has a story — maybe yours will be the first. Share a story and it appears here the moment you publish."
               : query.trim()
                 ? "Try a different search or another emotion."
-                : "Try another emotion — or be the first to share a kwento like this."}
+                : "Try another emotion — or be the first to share a story like this."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             {hasFilters ? (
@@ -204,7 +204,7 @@ export function ExploreView({ stories, reachable }: ExploreViewProps) {
               href="/share"
               className="rounded-full bg-gold px-4 py-2 text-xs font-bold text-ink transition-all hover:brightness-105"
             >
-              Share your kwento
+              Share your story
             </Link>
           </div>
         </div>
