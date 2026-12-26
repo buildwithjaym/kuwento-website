@@ -17,7 +17,7 @@ interface StoryArtProps {
 export function StoryArt({
   emotion,
   customEmotion,
-  seed = "kwento",
+  seed = "LetItOut",
   variant = "thumb",
   className,
 }: StoryArtProps) {
@@ -58,7 +58,7 @@ export function StoryArt({
       {variant === "banner" ? (
         <div className="absolute inset-0 grid place-items-center">
           <span className="font-script text-gold-gradient text-5xl drop-shadow-[0_4px_20px_rgba(255,198,41,0.4)]">
-            KWENTO
+            LetItOut
           </span>
         </div>
       ) : (
