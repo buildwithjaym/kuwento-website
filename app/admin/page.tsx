@@ -20,7 +20,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Moderation",
-  description: "KWENTO moderation dashboard.",
+  description: "LetItOut moderation dashboard.",
   robots: { index: false, follow: false },
 };
 
@@ -192,7 +192,7 @@ export default async function AdminPage() {
           The dashboard couldn&apos;t load.
         </h1>
         <p className="mt-2 max-w-sm text-sm leading-relaxed text-ash">
-          Make sure the KWENTO database migration has been run in your Supabase
+          Make sure the story database migration has been run in your Supabase
           project, then try again.
         </p>
         <Link
