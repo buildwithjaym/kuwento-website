@@ -187,6 +187,8 @@ export const messageSchema = z
       ),
     /** When true, the public thread shows "Anonymous" instead of a username. */
     isAnonymous: z.boolean().default(false),
+    /** Optional public message being replied to (validated as a UUID server-side). */
+    replyToId: z.string().max(64).nullable().optional(),
   })
   .superRefine((value, ctx) => {
     if (hasProfanity(value.body)) {
