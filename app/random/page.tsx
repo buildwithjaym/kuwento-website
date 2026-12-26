@@ -6,7 +6,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Random story",
-  description: "Let KWENTO surprise you with an anonymous story from the Philippines.",
+  description: "Let LetItOut surprise you with an anonymous story from the Philippines.",
 };
 
 export default async function RandomPage() {
