@@ -7,6 +7,7 @@ import {
   EyeOff,
   Lock,
   LogIn,
+  MessageCircle,
   NotebookPen,
   Plus,
   ShieldCheck,
@@ -16,18 +17,19 @@ import { BackButton } from "@/components/layout/back-button";
 import { DraftResumeCard } from "@/components/share/draft-resume-card";
 import { StoryCard } from "@/components/story/story-card";
 import { getSessionProfile } from "@/lib/auth";
+import { getMyMessages } from "@/lib/data/messages";
 import { getMyStories } from "@/lib/data/my-kwentos";
 import { profileName } from "@/lib/format";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "My Kwentos",
+  title: "My stories",
   description:
-    "Your private collection of kwentos you've shared, including anonymous stories only you can see.",
+    "Your private collection of stories you've shared, including anonymous stories only you can see.",
 };
 
-export default async function MyKwentosPage() {
+export default async function MyStoriesPage() {
   const session = await getSessionProfile();
 
   if (!session?.profile) {
@@ -36,7 +38,7 @@ export default async function MyKwentosPage() {
         <div className="flex items-center justify-between">
           <BackButton fallbackHref="/more" />
           <h1 className="text-[15px] font-semibold tracking-tight text-cream">
-            My Kwentos
+            My stories
           </h1>
           <span className="grid size-10 place-items-center text-gold" aria-hidden>
             <NotebookPen className="size-5" />
@@ -53,10 +55,10 @@ export default async function MyKwentosPage() {
               <Lock aria-hidden className="size-6" strokeWidth={2.2} />
             </div>
             <h2 className="mt-5 font-display text-[27px] leading-[1.15] font-medium tracking-tight text-cream sm:text-4xl">
-              Sign in to see your kwentos.
+              Sign in to see your stories.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ash">
-              My Kwentos keeps every story you&apos;ve shared in one private
+              My stories keeps every story you&apos;ve shared in one private
               place — including anonymous ones that only you can see are yours.
             </p>
 
@@ -69,7 +71,7 @@ export default async function MyKwentosPage() {
                   <strong className="block text-sm font-semibold text-cream">
                     Anonymous stays private
                   </strong>
-                  Anonymous kwentos show up here for you only — never on your
+                  Anonymous stories show up here for you only — never on your
                   public storyteller page.
                 </span>
               </li>
@@ -110,10 +112,14 @@ export default async function MyKwentosPage() {
   }
 
   const profile = session.profile;
-  const { stories, reachable } = await getMyStories(
-    session.userId,
-    session.profile.username,
-  );
+  const [{ stories, reachable }, inbox] = await Promise.all([
+    getMyStories(session.userId, session.profile.username),
+    getMyMessages(),
+  ]);
+  const unreadMessages =
+    inbox.reachable && inbox.ready
+      ? inbox.messages.filter((message) => !message.read_at).length
+      : 0;
   const visibleStories = stories.filter(
     (story) => story.status === "approved" || story.status === "pending",
   );
@@ -127,11 +133,11 @@ export default async function MyKwentosPage() {
       <div className="flex items-center justify-between">
         <BackButton fallbackHref="/more" />
         <h1 className="text-[15px] font-semibold tracking-tight text-cream">
-          My Kwentos
+          My stories
         </h1>
         <Link
           href="/share"
-          aria-label="Share a new kwento"
+          aria-label="Share a new story"
           className="grid size-10 place-items-center rounded-full bg-gold text-ink shadow-[0_8px_22px_-8px_rgba(255,198,41,0.8)] transition-all hover:brightness-105 active:scale-95"
         >
           <Plus aria-hidden className="size-5" strokeWidth={2.6} />
@@ -143,7 +149,7 @@ export default async function MyKwentosPage() {
           Private to you
         </p>
         <h2 className="mt-1.5 font-display text-[30px] leading-[1.1] font-medium tracking-tight text-cream sm:text-4xl">
-          Your kwentos, kept together.
+          Your stories, kept together.
         </h2>
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-ash">
           Every story you&apos;ve shared as{" "}
@@ -165,7 +171,7 @@ export default async function MyKwentosPage() {
             <NotebookPen aria-hidden className="size-3.5 text-gold" />
             <strong className="font-semibold text-cream">
               {visibleStories.length}{" "}
-              {visibleStories.length === 1 ? "kwento" : "kwentos"}
+              {visibleStories.length === 1 ? "story" : "stories"}
             </strong>
           </span>
           {anonymousCount > 0 ? (
@@ -175,11 +181,23 @@ export default async function MyKwentosPage() {
             </span>
           ) : null}
           <Link
+            href="/messages"
+            className="inline-flex items-center gap-1.5 font-semibold text-cream/85 underline-offset-4 hover:text-gold hover:underline"
+          >
+            <MessageCircle aria-hidden className="size-3.5 text-gold" />
+            Messages
+            {unreadMessages > 0 ? (
+              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-extrabold text-ink">
+                {unreadMessages > 99 ? "99+" : unreadMessages}
+              </span>
+            ) : null}
+          </Link>
+          <Link
             href="/saved"
             className="ml-auto inline-flex items-center gap-1.5 font-semibold text-cream/85 underline-offset-4 hover:text-gold hover:underline"
           >
             <Bookmark aria-hidden className="size-3.5 text-gold" />
-            Saved kwentos
+            Saved stories
           </Link>
           <Link
             href={`/${profile.username}`}
@@ -193,13 +211,13 @@ export default async function MyKwentosPage() {
 
       <section className="mt-6" aria-labelledby="my-kwentos-list-heading">
         <h2 id="my-kwentos-list-heading" className="sr-only">
-          Your shared kwentos
+          Your shared stories
         </h2>
 
         {!reachable ? (
           <div className="surface-card animate-rise rounded-3xl px-6 py-10 text-center">
             <p className="font-display text-xl leading-snug text-cream">
-              We couldn&apos;t load your kwentos right now.
+              We couldn&apos;t load your stories right now.
             </p>
             <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-ash">
               Please refresh in a moment. Your drafts on this device are safe.
@@ -242,7 +260,7 @@ export default async function MyKwentosPage() {
               <NotebookPen aria-hidden className="size-7" />
             </div>
             <p className="mt-4 font-display text-xl leading-snug text-cream">
-              No shared kwentos yet.
+              No shared stories yet.
             </p>
             <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-ash">
               When you share a story, it lands here — with its date and time.
@@ -253,7 +271,7 @@ export default async function MyKwentosPage() {
               className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-gold px-5 py-2.5 text-xs font-bold text-ink transition-all hover:brightness-105"
             >
               <Plus aria-hidden className="size-3.5" strokeWidth={2.6} />
-              Share your first kwento
+              Share your first story
             </Link>
           </div>
         )}
@@ -261,15 +279,15 @@ export default async function MyKwentosPage() {
         {hiddenCount > 0 ? (
           <p className="mt-4 px-1 text-center text-[11px] leading-relaxed text-ash/70">
             {hiddenCount} earlier{" "}
-            {hiddenCount === 1 ? "kwento was" : "kwentos were"} removed by
+            {hiddenCount === 1 ? "story was" : "stories were"} removed by
             moderators and {hiddenCount === 1 ? "is" : "are"} not shown here.
           </p>
         ) : null}
       </section>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-ash/70">
-        KWENTO has no likes, comments, or followers. This page is only visible
-        to you.
+        LetItOut has no public likes, comments, or followers — only private
+        messages from readers, and this page is visible only to you.
       </p>
     </div>
   );
