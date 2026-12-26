@@ -10,6 +10,7 @@ import {
   type UIEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowLeft,
@@ -26,14 +27,30 @@ import { toast } from "sonner";
 import {
   deleteMessageAction,
   loadThreadAction,
+  reactToMessageAction,
   sendMessageAction,
 } from "@/app/actions/messages";
+import { MessageInteractions } from "@/components/messages/message-interactions";
+import { ReplyQuote, ReplyTargetBanner } from "@/components/messages/message-reply";
 import { useUnreadMessages } from "@/components/messages/messages-unread-provider";
 import { TimeAgo } from "@/components/story/time-ago";
-import type { InboxMessage, ThreadMessage } from "@/lib/data/messages";
+import type {
+  InboxMessage,
+  ReactionKey,
+  ThreadMessage,
+} from "@/lib/data/messages";
 import { truncate } from "@/lib/format";
+import { applyReactionToggle } from "@/lib/message-reactions";
 import { hasProfanity, PROFANITY_ERROR } from "@/lib/profanity";
-import { mergeThreadMessages } from "@/lib/thread-messages";
+import {
+  applyThreadDelete,
+  applyThreadReactionCounts,
+  applyThreadReactionState,
+  mergeThreadMessages,
+  replyFieldsForTarget,
+  replyTargetFromMessage,
+  type ThreadReplyTarget,
+} from "@/lib/thread-messages";
 import { subscribeToThread } from "@/lib/thread-realtime";
 import { MESSAGE_MAX_LENGTH } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -68,25 +85,34 @@ export function MessagesChat({
   onMessageDeleted,
 }: MessagesChatProps) {
   const fieldId = useId();
+  const router = useRouter();
   const { refresh: refreshUnread } = useUnreadMessages();
 
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [status, setStatus] = useState<ChatStatus>("loading");
+  const [interactionsReady, setInteractionsReady] = useState(true);
 
   const [body, setBody] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ThreadReplyTarget | null>(
+    null,
+  );
 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [reactingId, setReactingId] = useState<string | null>(null);
   const [unseen, setUnseen] = useState(0);
   const [ownIds, setOwnIds] = useState<string[]>([]);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const nearBottomRef = useRef(true);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const totalRef = useRef(0);
@@ -94,6 +120,14 @@ export function MessagesChat({
   useEffect(() => {
     totalRef.current = total;
   }, [total]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   /* First load: newest page of the public thread. */
   useEffect(() => {
@@ -114,6 +148,7 @@ export function MessagesChat({
       setMessages(result.data.messages);
       setTotal(result.data.total);
       setHasMore(result.data.hasMore);
+      setInteractionsReady(result.data.interactionsReady);
       setStatus(
         result.data.ready
           ? "ready"
@@ -144,11 +179,19 @@ export function MessagesChat({
       if (event.type === "delete") {
         if (!seenIdsRef.current.has(event.id)) return;
         seenIdsRef.current.delete(event.id);
-        setMessages((current) =>
-          current.filter((message) => message.id !== event.id),
-        );
+        setMessages((current) => applyThreadDelete(current, event.id));
         setOwnIds((ids) => ids.filter((id) => id !== event.id));
+        setReplyTarget((current) =>
+          current?.id === event.id ? null : current,
+        );
         setTotal((count) => Math.max(0, count - 1));
+        return;
+      }
+
+      if (event.type === "reactions") {
+        setMessages((current) =>
+          applyThreadReactionCounts(current, event.messageId, event.counts),
+        );
         return;
       }
 
@@ -188,6 +231,7 @@ export function MessagesChat({
       for (const message of fresh) seenIdsRef.current.add(message.id);
 
       if (totalRef.current === 0) setHasMore(result.data.hasMore);
+      setInteractionsReady(result.data.interactionsReady);
       setMessages((current) =>
         mergeThreadMessages(current, result.data.messages),
       );
@@ -228,6 +272,57 @@ export function MessagesChat({
   const loginHref = `/login?next=${encodeURIComponent(
     `/messages?story=${storyId}`,
   )}`;
+  const signedIn = Boolean(viewerUsername);
+
+  function requestSignIn() {
+    toast("Sign in to react and reply", {
+      action: {
+        label: "Sign in",
+        onClick: () => {
+          router.push(loginHref);
+        },
+      },
+    });
+  }
+
+  function startReply(message: ThreadMessage) {
+    if (!signedIn) {
+      requestSignIn();
+      return;
+    }
+    setReplyTarget(replyTargetFromMessage(message));
+    setError("");
+    setNeedsSignIn(false);
+    window.requestAnimationFrame(() => {
+      const field = textareaRef.current;
+      if (!field) return;
+      field.focus({ preventScroll: false });
+      field.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+
+  function revealMessage(id: string) {
+    const container = listRef.current;
+    if (!container) return;
+    const target = container.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(id)}"]`,
+    );
+    if (!target) {
+      toast.info("That earlier reply isn't loaded yet", {
+        description: "Use Show earlier replies to bring it into view.",
+      });
+      return;
+    }
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    setHighlightId(id);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightId(null);
+      highlightTimerRef.current = null;
+    }, 1200);
+  }
 
   async function reloadThread() {
     setStatus("loading");
@@ -242,6 +337,7 @@ export function MessagesChat({
     setMessages(result.data.messages);
     setTotal(result.data.total);
     setHasMore(result.data.hasMore);
+    setInteractionsReady(result.data.interactionsReady);
     setStatus(
       result.data.ready
         ? "ready"
@@ -278,6 +374,7 @@ export function MessagesChat({
     );
     setTotal(result.data.total);
     setHasMore(result.data.hasMore);
+    setInteractionsReady(result.data.interactionsReady);
 
     window.requestAnimationFrame(() => {
       const node = listRef.current;
@@ -307,16 +404,21 @@ export function MessagesChat({
     setPosting(true);
 
     const wasAnonymous = anonymous;
+    const target = replyTarget;
     const result = await sendMessageAction({
       storyId,
       body: trimmed,
       isAnonymous: wasAnonymous,
+      replyToId: target?.id ?? null,
     });
 
     if (!result.ok) {
       setPosting(false);
       setError(result.error);
       setNeedsSignIn(result.code === "AUTH");
+      if (result.error.toLowerCase().includes("no longer available to reply")) {
+        setReplyTarget(null);
+      }
       return;
     }
 
@@ -327,6 +429,16 @@ export function MessagesChat({
       is_anonymous: wasAnonymous,
       sender_username: wasAnonymous ? null : viewerUsername,
       created_at: new Date().toISOString(),
+      ...(target
+        ? replyFieldsForTarget(target)
+        : {
+            reply_to_id: null,
+            reply_to_body: null,
+            reply_to_username: null,
+            reply_to_is_anonymous: false,
+          }),
+      reactions: {},
+      my_reaction: null,
     };
 
     const alreadySeen = seenIdsRef.current.has(result.id);
@@ -336,10 +448,17 @@ export function MessagesChat({
     setOwnIds((ids) => [...ids, result.id]);
     setBody("");
     setAnonymous(false);
+    setReplyTarget(null);
     setPosting(false);
     setUnseen(0);
     toast.success(
-      wasAnonymous ? "Replied anonymously" : "Reply posted on the thread",
+      target
+        ? wasAnonymous
+          ? "Replied anonymously"
+          : "Reply posted"
+        : wasAnonymous
+          ? "Replied anonymously"
+          : "Reply posted on the thread",
     );
 
     window.requestAnimationFrame(() => {
@@ -361,6 +480,7 @@ export function MessagesChat({
         mergeThreadMessages(current, synced.data.messages),
       );
       setTotal(synced.data.total);
+      setInteractionsReady(synced.data.interactionsReady);
     })();
   }
 
@@ -376,6 +496,68 @@ export function MessagesChat({
     }
   }
 
+  async function toggleReaction(message: ThreadMessage, reaction: ReactionKey) {
+    if (reactingId) return;
+    if (!signedIn) {
+      requestSignIn();
+      return;
+    }
+    if (!interactionsReady) return;
+
+    const previousCounts = message.reactions;
+    const previousReaction = message.my_reaction;
+    const nextReaction = previousReaction === reaction ? null : reaction;
+
+    setReactingId(message.id);
+    setMessages((current) =>
+      current.map((item) =>
+        item.id === message.id
+          ? {
+              ...item,
+              reactions: applyReactionToggle(
+                previousCounts,
+                previousReaction,
+                nextReaction,
+              ),
+              my_reaction: nextReaction,
+            }
+          : item,
+      ),
+    );
+
+    const result = await reactToMessageAction({
+      messageId: message.id,
+      storyId,
+      reaction: nextReaction,
+    });
+    setReactingId(null);
+
+    if (!result.ok) {
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === message.id
+            ? {
+                ...item,
+                reactions: previousCounts,
+                my_reaction: previousReaction,
+              }
+            : item,
+        ),
+      );
+      toast.error(result.error);
+      return;
+    }
+
+    setMessages((current) =>
+      applyThreadReactionState(
+        current,
+        message.id,
+        result.data.counts,
+        result.data.myReaction,
+      ),
+    );
+  }
+
   async function removeMessage(id: string) {
     if (deletingId) return;
     setDeletingId(id);
@@ -386,10 +568,9 @@ export function MessagesChat({
       // A Realtime delete broadcast may have already removed it; only count
       // the decrement once.
       const removed = seenIdsRef.current.delete(id);
-      setMessages((current) =>
-        current.filter((message) => message.id !== id),
-      );
+      setMessages((current) => applyThreadDelete(current, id));
       setOwnIds((ids) => ids.filter((ownId) => ownId !== id));
+      setReplyTarget((current) => (current?.id === id ? null : current));
       if (removed) setTotal((count) => Math.max(0, count - 1));
       onMessageDeleted(id);
       toast.success("Reply deleted from this thread");
@@ -634,10 +815,12 @@ export function MessagesChat({
                   ? sender.charAt(0).toUpperCase()
                   : null;
                 const deleting = deletingId === message.id;
+                const replyToId = message.reply_to_id;
 
                 return (
                   <div
                     key={message.id}
+                    data-message-id={message.id}
                     className={cn(
                       "group flex items-end gap-2",
                       isOwn ? "justify-end" : "justify-start",
@@ -673,6 +856,7 @@ export function MessagesChat({
                           isOwn
                             ? "rounded-br-md border-gold/30 bg-gradient-to-br from-gold/[0.24] via-gold/[0.14] to-gold/[0.07] text-cream"
                             : "rounded-bl-md border-white/[0.07] bg-[#1c1c20] text-cream/95",
+                          highlightId === message.id && "animate-message-flash",
                         )}
                       >
                         <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px]">
@@ -688,36 +872,35 @@ export function MessagesChat({
                             <TimeAgo iso={message.created_at} withTime />
                           </span>
                         </p>
+                        <ReplyQuote
+                          message={message}
+                          onJump={
+                            replyToId
+                              ? () => revealMessage(replyToId)
+                              : undefined
+                          }
+                          className="mt-1.5"
+                        />
                         <p className="mt-1 text-[13.5px] leading-relaxed break-words whitespace-pre-wrap">
                           {message.body}
                         </p>
                       </div>
 
-                      <div
-                        className={cn(
-                          "mt-1 flex items-center gap-1 px-1 text-[10px] text-ash/55",
-                          isOwn && "justify-end",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => void removeMessage(message.id)}
-                          disabled={deletingId !== null}
-                          aria-label={`Delete reply from ${sender ? `@${sender}` : "Anonymous"}`}
-                          title="Delete from this thread"
-                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-medium transition-colors outline-none hover:bg-red-400/10 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-400/60 disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                        >
-                          {deleting ? (
-                            <Loader2
-                              aria-hidden
-                              className="size-3 animate-spin"
-                            />
-                          ) : (
-                            <Trash2 aria-hidden className="size-3" />
-                          )}
-                          Delete
-                        </button>
-                      </div>
+                      <MessageInteractions
+                        message={message}
+                        signedIn={signedIn}
+                        interactionsReady={interactionsReady}
+                        pending={reactingId === message.id}
+                        align={isOwn ? "end" : "start"}
+                        onToggleReaction={(item, reaction) =>
+                          void toggleReaction(item, reaction)
+                        }
+                        onReply={startReply}
+                        onRequireSignIn={requestSignIn}
+                        onDelete={() => void removeMessage(message.id)}
+                        deleting={deleting}
+                        className={cn("mt-1 px-1", isOwn && "items-end")}
+                      />
                     </div>
                   </div>
                 );
@@ -746,11 +929,21 @@ export function MessagesChat({
             noValidate
             className="shrink-0 border-t border-white/[0.06] bg-[#121214] p-3 sm:p-3.5"
           >
+            {replyTarget ? (
+              <ReplyTargetBanner
+                target={replyTarget}
+                onCancel={() => {
+                  setReplyTarget(null);
+                  textareaRef.current?.focus();
+                }}
+              />
+            ) : null}
             <label htmlFor={fieldId} className="sr-only">
               Write a reply
             </label>
             <div className="flex items-end gap-2">
               <textarea
+                ref={textareaRef}
                 id={fieldId}
                 value={body}
                 onChange={(event) => {
@@ -760,7 +953,11 @@ export function MessagesChat({
                 onKeyDown={handleKeyDown}
                 maxLength={MESSAGE_MAX_LENGTH}
                 rows={1}
-                placeholder="Write a reply… (Shift + Enter for a new line)"
+                placeholder={
+                  replyTarget
+                    ? "Write a reply…"
+                    : "Write a reply… (Shift + Enter for a new line)"
+                }
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${fieldId}-error` : undefined}
                 className="min-h-[44px] max-h-28 flex-1 resize-none rounded-2xl border border-white/[0.08] bg-[#17171a] px-3.5 py-2.5 text-[14px] leading-relaxed text-cream placeholder:text-ash/45 outline-none transition-colors [field-sizing:content] focus:border-gold/60 focus:ring-2 focus:ring-gold/25"
