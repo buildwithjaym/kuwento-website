@@ -185,7 +185,7 @@ export default async function MyStoriesPage() {
             className="inline-flex items-center gap-1.5 font-semibold text-cream/85 underline-offset-4 hover:text-gold hover:underline"
           >
             <MessageCircle aria-hidden className="size-3.5 text-gold" />
-            Messages
+            Replies
             {unreadMessages > 0 ? (
               <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-extrabold text-ink">
                 {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -286,8 +286,10 @@ export default async function MyStoriesPage() {
       </section>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-ash/70">
-        LetItOut has no public likes, comments, or followers — only private
-        messages from readers, and this page is visible only to you.
+        LetItOut has no public likes or followers — just stories, and public
+        message threads anyone can read and reply to. This list is visible only
+        to you, and you&apos;ll get a notification when someone replies on your
+        story.
       </p>
     </div>
   );
