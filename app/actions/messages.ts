@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isMessagingUnavailable } from "@/lib/data/messages";
+import { fetchStoryThread, type ThreadResult } from "@/lib/data/messages";
 import { isUuid } from "@/lib/format";
-import { PROFANITY_ERROR } from "@/lib/profanity";
+import { isMessagingUnavailable } from "@/lib/messaging";
+import { hasProfanity, PROFANITY_ERROR } from "@/lib/profanity";
 import {
   MESSAGE_MAX_LENGTH,
   firstZodError,
@@ -21,9 +22,13 @@ export type MessageActionResult =
   | { ok: true; count?: number }
   | { ok: false; error: string; code: MessageErrorCode };
 
+export type LoadThreadResult =
+  | { ok: true; data: ThreadResult }
+  | { ok: false; error: string };
+
 const UNAVAILABLE_ERROR =
-  "Private messages are temporarily unavailable. Please try again soon.";
-const AUTH_ERROR = "Sign in to send a private message.";
+  "Messages are temporarily unavailable. Please try again soon.";
+const AUTH_ERROR = "Sign in to post a message on this story.";
 
 function mapSendError(error: {
   code?: string | null;
@@ -46,23 +51,10 @@ function mapSendError(error: {
   if (message.includes("STORY_NOT_FOUND")) {
     return { error: "This story is no longer available.", code: "ERROR" };
   }
-  if (message.includes("RECIPIENT_UNAVAILABLE")) {
-    return {
-      error:
-        "This story was shared anonymously, so there's no one to message.",
-      code: "ERROR",
-    };
-  }
-  if (message.includes("CANNOT_MESSAGE_SELF")) {
-    return {
-      error: "This is your own story — you can't message yourself.",
-      code: "ERROR",
-    };
-  }
   if (message.includes("RATE_LIMITED")) {
     return {
       error:
-        "You've sent several messages in the last hour. Please take a breather and try again later.",
+        "You've posted several messages in the last hour. Please take a breather and try again later.",
       code: "ERROR",
     };
   }
@@ -70,18 +62,60 @@ function mapSendError(error: {
     return { error: UNAVAILABLE_ERROR, code: "UNAVAILABLE" };
   }
   return {
-    error: "We couldn't send your message right now. Please try again in a moment.",
+    error: "We couldn't post your message right now. Please try again in a moment.",
     code: "ERROR",
   };
 }
 
-/** Send a private message to the author of a public, non-anonymous story. */
+/**
+ * Load a page of a story's public thread. `before` fetches older messages
+ * (used by "Show earlier messages"); omit it for the newest page.
+ */
+export async function loadThreadAction(input: {
+  storyId: string;
+  before?: string | null;
+}): Promise<LoadThreadResult> {
+  const storyId = typeof input?.storyId === "string" ? input.storyId : "";
+  if (!isUuid(storyId)) {
+    return { ok: false, error: "Story not found." };
+  }
+
+  const before =
+    typeof input?.before === "string" && !Number.isNaN(Date.parse(input.before))
+      ? input.before
+      : undefined;
+
+  const data = await fetchStoryThread(
+    storyId,
+    before ? { before } : undefined,
+  );
+
+  if (!data.reachable) {
+    return { ok: false, error: "We couldn't load messages right now." };
+  }
+
+  return { ok: true, data };
+}
+
+/**
+ * Post a message on a story's public thread. Any signed-in reader can post
+ * on any published story (including their own), either with their username or
+ * anonymously. The story owner receives an unread notification in /messages.
+ */
 export async function sendMessageAction(
   raw: unknown,
 ): Promise<SendMessageResult> {
   const parsed = messageSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: firstZodError(parsed.error), code: "ERROR" };
+  }
+
+  if (hasProfanity(parsed.data.body)) {
+    return { ok: false, error: PROFANITY_ERROR, code: "ERROR" };
+  }
+
+  if (!isUuid(parsed.data.storyId)) {
+    return { ok: false, error: "Story not found.", code: "ERROR" };
   }
 
   const supabase = await createClient();
@@ -97,7 +131,7 @@ export async function sendMessageAction(
   }
 
   try {
-    const { data, error } = await supabase.rpc("send_story_message", {
+    const { data, error } = await supabase.rpc("post_story_message", {
       p_story_id: parsed.data.storyId,
       p_body: parsed.data.body,
       p_is_anonymous: parsed.data.isAnonymous,
@@ -111,23 +145,29 @@ export async function sendMessageAction(
     if (!data) {
       return {
         ok: false,
-        error: "We couldn't send your message right now. Please try again.",
+        error: "We couldn't post your message right now. Please try again.",
         code: "ERROR",
       };
     }
+
+    revalidateTag("threads", { expire: 0 });
+    revalidateTag(`thread-${parsed.data.storyId}`, { expire: 0 });
+    revalidatePath("/messages");
+    revalidatePath("/more");
+    revalidatePath("/my-kwentos");
 
     return { ok: true, id: String(data) };
   } catch (error) {
     console.error("[sendMessageAction]", error);
     return {
       ok: false,
-      error: "We couldn't send your message right now. Please try again.",
+      error: "We couldn't post your message right now. Please try again.",
       code: "ERROR",
     };
   }
 }
 
-/** Mark every unread message in the signed-in recipient's inbox as read. */
+/** Mark every unread notification on the caller's stories as read. */
 export async function markMessagesReadAction(): Promise<MessageActionResult> {
   const supabase = await createClient();
   if (!supabase) {
@@ -155,6 +195,8 @@ export async function markMessagesReadAction(): Promise<MessageActionResult> {
     }
 
     revalidatePath("/messages");
+    revalidatePath("/more");
+    revalidatePath("/my-kwentos");
     return { ok: true, count: typeof data === "number" ? data : undefined };
   } catch (error) {
     console.error("[markMessagesReadAction]", error);
@@ -166,7 +208,10 @@ export async function markMessagesReadAction(): Promise<MessageActionResult> {
   }
 }
 
-/** Delete a single message from the signed-in recipient's inbox. */
+/**
+ * Delete a public thread message. Allowed for its sender, or for the owner of
+ * the story it was posted on (so they can moderate their own thread).
+ */
 export async function deleteMessageAction(
   id: string,
 ): Promise<MessageActionResult> {
@@ -209,7 +254,10 @@ export async function deleteMessageAction(
       };
     }
 
+    revalidateTag("threads", { expire: 0 });
     revalidatePath("/messages");
+    revalidatePath("/more");
+    revalidatePath("/my-kwentos");
     return { ok: true };
   } catch (error) {
     console.error("[deleteMessageAction]", error);
