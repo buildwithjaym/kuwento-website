@@ -53,7 +53,7 @@ const MENU_ITEMS = [
   {
     href: "/messages",
     title: "Messages",
-    subtitle: "Private notes people sent you about your stories.",
+    subtitle: "Notifications when people reply on your stories.",
     icon: MessageCircle,
   },
   {
