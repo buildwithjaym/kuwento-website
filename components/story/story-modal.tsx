@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, EyeOff, MapPin, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, EyeOff, MapPin, MessageCircle, X } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -29,14 +29,21 @@ interface StoryModalProps {
   story: Story | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the reader chooses to message the story's author privately. */
+  onMessage?: (story: Story) => void;
 }
 
 /**
  * Animated story dialog. Clicking a story card or a map preview opens this
- * modal with the full kwento; the dedicated /story/[id] page stays available
+ * modal with the full story; the dedicated /story/[id] page stays available
  * for direct links and sharing.
  */
-export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
+export function StoryModal({
+  story,
+  open,
+  onOpenChange,
+  onMessage,
+}: StoryModalProps) {
   const online = useIsOnline();
   if (!story) return null;
 
@@ -100,10 +107,10 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
                 : "sr-only",
             )}
           >
-            {hasTitle ? title : "A kwento"}
+            {hasTitle ? title : "A story"}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {meta.label} story from {place || "the Philippines"}. Open this kwento
+            {meta.label} story from {place || "the Philippines"}. Open this story
             to read it in full.
           </DialogDescription>
 
@@ -166,6 +173,19 @@ export function StoryModal({ story, open, onOpenChange }: StoryModalProps) {
               excerpt={truncate(story.message, 120)}
             />
             <SaveStoryButton story={story} variant="pill" />
+            {story.author_username && onMessage ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  onMessage(story);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/[0.08] px-5 py-3 text-sm font-semibold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/[0.14] focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
+              >
+                <MessageCircle aria-hidden className="size-4" strokeWidth={2.2} />
+                Message @{story.author_username} privately
+              </button>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-0.5">
                 <CopyLinkButton storyId={story.id} />
