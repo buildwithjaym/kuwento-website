@@ -13,17 +13,37 @@ import { BackButton } from "@/components/layout/back-button";
 import { MessagesInbox } from "@/components/messages/messages-inbox";
 import { getSessionProfile } from "@/lib/auth";
 import { getMyMessages } from "@/lib/data/messages";
+import { isUuid } from "@/lib/format";
 
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Messages",
   description:
-    "Get notified when people reply on your LetItOut story threads. Anyone can read and reply on the story; only you get these notifications.",
+    "Chat-style replies on your LetItOut story threads. Anyone can read and reply on the story; only you get these notifications.",
 };
 
-export default async function MessagesPage() {
-  const session = await getSessionProfile();
+interface MessagesPageProps {
+  searchParams: Promise<{
+    story?: string | string[];
+  }>;
+}
+
+export default async function MessagesPage({ searchParams }: MessagesPageProps) {
+  const [session, params] = await Promise.all([
+    getSessionProfile(),
+    searchParams,
+  ]);
+  const rawStory = Array.isArray(params.story)
+    ? params.story[0]
+    : params.story;
+  const initialStoryId =
+    typeof rawStory === "string" && isUuid(rawStory) ? rawStory : null;
+  const loginNext = initialStoryId
+    ? `/messages?story=${initialStoryId}`
+    : "/messages";
+  const loginHref = `/login?next=${encodeURIComponent(loginNext)}`;
+  const signupHref = `${loginHref}&mode=signup`;
 
   if (!session?.profile) {
     return (
@@ -96,14 +116,14 @@ export default async function MessagesPage() {
 
             <div className="mt-6 flex flex-col gap-2.5">
               <Link
-                href="/login?next=/messages"
+                href={loginHref}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-6 py-3.5 text-[15px] font-bold text-ink shadow-[0_14px_36px_-10px_rgba(255,198,41,0.8)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1b1b1e] active:scale-[0.99]"
               >
                 <LogIn aria-hidden className="size-4" />
                 Sign in
               </Link>
               <Link
-                href="/login?next=/messages&mode=signup"
+                href={signupHref}
                 className="flex w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-cream transition-all outline-none hover:border-gold/45 hover:bg-gold/[0.08] hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
               >
                 <UserPlus aria-hidden className="size-4" />
@@ -118,10 +138,9 @@ export default async function MessagesPage() {
 
   const profile = session.profile;
   const { messages, reachable, ready } = await getMyMessages();
-  const unreadCount = messages.filter((message) => !message.read_at).length;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-[max(14px,env(safe-area-inset-top))] pb-28 md:px-8 md:pt-10 md:pb-16">
+    <div className="mx-auto w-full max-w-5xl px-4 pt-[max(14px,env(safe-area-inset-top))] pb-28 md:px-8 md:pt-10 md:pb-16">
       <div className="flex items-center justify-between">
         <BackButton fallbackHref="/more" />
         <h1 className="text-[15px] font-semibold tracking-tight text-cream">
@@ -132,35 +151,13 @@ export default async function MessagesPage() {
         </span>
       </div>
 
-      <header className="mt-4">
-        <p className="text-[11px] font-semibold tracking-[0.16em] text-gold/85 uppercase">
-          Your story activity
-        </p>
-        <h2 className="mt-1.5 font-display text-[30px] leading-[1.1] font-medium tracking-tight text-cream sm:text-4xl">
-          Replies on your stories.
-        </h2>
-        <p className="mt-2 max-w-lg text-sm leading-relaxed text-ash">
-          Messages people post on the public threads for stories shared by{" "}
-          <Link
-            href={`/${profile.username}`}
-            className="font-semibold text-gold/90 underline-offset-4 hover:text-gold hover:underline"
-          >
-            @{profile.username}
-          </Link>
-          . Anyone can read and reply on the story; only you get notified here.
-          {unreadCount > 0 ? (
-            <>
-              {" "}
-              <span className="font-semibold text-cream">
-                {unreadCount} unread.
-              </span>
-            </>
-          ) : null}
-        </p>
-      </header>
-
       {reachable && ready ? (
-        <MessagesInbox initialMessages={messages} />
+        <MessagesInbox
+          key={initialStoryId ?? "inbox"}
+          initialMessages={messages}
+          viewerUsername={profile.username}
+          initialStoryId={initialStoryId}
+        />
       ) : reachable ? (
         <div className="surface-card animate-rise mt-5 rounded-3xl px-6 py-10 text-center">
           <div className="mx-auto grid size-14 place-items-center rounded-full border border-gold/25 bg-gold/10 text-gold">
