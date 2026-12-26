@@ -31,7 +31,7 @@ interface PlacePageProps {
 function siteUrl() {
   return (
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
-    "https://kwento.vercel.app"
+    "https://letitout.site"
   );
 }
 
@@ -49,21 +49,21 @@ export async function generateMetadata({
   const canonicalSlug = placeSlug(place);
   const canonical = `/place/${canonicalSlug}`;
   const name = placeName(place);
-  const title = `Kwentos from ${name}`;
-  const description = `Read anonymous kwentos from ${name} (${place.region}). Discover stories from ${place.city} on KWENTO — every place has a story.`;
+  const title = `Stories from ${name}`;
+  const description = `Read anonymous stories from ${name} (${place.region}). Discover stories from ${place.city} on LetItOut — every place has a story.`;
   const image = placePostcardPath(canonicalSlug);
-  const imageAlt = `Kwentos from ${name} — KWENTO`;
+  const imageAlt = `Stories from ${name} — LetItOut`;
 
   return {
     title,
     description,
     alternates: { canonical },
     openGraph: {
-      title: `${title} · KWENTO`,
+      title: `${title} · LetItOut`,
       description,
       type: "website",
       url: canonical,
-      siteName: "KWENTO",
+      siteName: "LetItOut",
       locale: "en_PH",
       images: [
         {
@@ -77,7 +77,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: `${title} · KWENTO`,
+      title: `${title} · LetItOut`,
       description,
       images: [image],
     },
@@ -113,8 +113,8 @@ export default async function PlacePage({ params }: PlacePageProps) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: `Kwentos from ${name}`,
-    description: `Anonymous kwentos from ${name}, ${place.region}.`,
+    name: `Stories from ${name}`,
+    description: `Anonymous stories from ${name}, ${place.region}.`,
     url: `${siteUrl()}/place/${canonicalSlug}`,
     about: {
       "@type": "Place",
@@ -190,7 +190,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
             Place stories
           </p>
           <h1 className="mt-1 font-display text-[32px] leading-[1.1] font-medium tracking-tight text-cream sm:text-4xl">
-            Kwentos from {place.city}
+            Stories from {place.city}
           </h1>
           <p className="mt-1.5 text-sm font-medium text-gold/90">
             {place.city === place.province
@@ -206,7 +206,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
             <span className="inline-flex items-center gap-2 text-cream">
               <CalendarDays aria-hidden className="size-4 text-gold" />
               <strong className="font-semibold">
-                {storyCount} {storyCount === 1 ? "kwento" : "kwentos"}
+                {storyCount} {storyCount === 1 ? "story" : "stories"}
               </strong>
               <span className="text-ash">shared here</span>
             </span>
@@ -272,7 +272,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
               Stories from {place.city}
             </h2>
             <p className="mt-1.5 text-xs text-ash">
-              Latest approved kwentos pinned to this place.
+              Latest approved stories pinned to this place.
             </p>
           </div>
         </div>
@@ -294,7 +294,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
             </div>
             <p className="mt-4 font-display text-xl leading-snug text-cream">
               {reachable
-                ? `No kwentos from ${place.city} yet.`
+                ? `No Stories from ${place.city} yet.`
                 : `We couldn't load stories from ${place.city} right now.`}
             </p>
             <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-ash">
@@ -307,7 +307,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
                 href={shareHref}
                 className="mt-5 inline-flex rounded-full bg-gold px-5 py-2.5 text-xs font-bold text-ink transition-all hover:brightness-105"
               >
-                Share the first kwento
+                Share the first story
               </Link>
             ) : null}
           </div>
@@ -315,7 +315,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
       </section>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-ash/70">
-        KWENTO is a space for anonymous stories. No comments, no likes — just
+        LetItOut is a space for anonymous stories. No comments, no likes — just
         stories that connect us.
       </p>
     </div>
