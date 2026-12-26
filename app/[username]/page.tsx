@@ -24,13 +24,13 @@ export async function generateMetadata({
   const name = profileName(profile);
   const description =
     profile.bio?.trim() ||
-    `Read anonymous kwentos shared by @${profile.username} on KWENTO.`;
+    `Read anonymous stories shared by @${profile.username} on LetItOut.`;
   return {
     title: `@${profile.username} · ${name}`,
     description,
     alternates: { canonical: `/${profile.username}` },
     openGraph: {
-      title: `${name} (@${profile.username}) · KWENTO`,
+      title: `${name} (@${profile.username}) · LetItOut`,
       description,
       type: "profile",
       url: `/${profile.username}`,
@@ -112,7 +112,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               <dd className="font-semibold text-cream">
                 {storyCount}{" "}
                 <span className="font-normal text-ash">
-                  {storyCount === 1 ? "kwento" : "kwentos"}
+                  {storyCount === 1 ? "story" : "stories"}
                 </span>
               </dd>
             </div>
@@ -146,10 +146,10 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               id="profile-stories-heading"
               className="font-display text-[22px] leading-none font-medium text-cream"
             >
-              Kwentos
+              stories
             </h2>
             <p className="mt-1.5 text-xs text-ash">
-              Published kwentos shared by @{profile.username}.
+              Published stories shared by @{profile.username}.
             </p>
           </div>
         </div>
@@ -170,10 +170,10 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               <Sparkles aria-hidden className="size-7" />
             </div>
             <p className="mt-4 font-display text-xl leading-snug text-cream">
-              No published kwentos yet.
+              No published stories yet.
             </p>
             <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-ash">
-              When @{profile.username} shares a kwento, it appears here right away —
+              When @{profile.username} shares a story, it appears here right away —
               with its date and time.
             </p>
             <Link
@@ -187,7 +187,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       </section>
 
       <p className="mt-7 text-center text-[11px] leading-relaxed text-ash/70">
-        KWENTO usernames are only needed to share a kwento. Reading stays anonymous
+        LetItOut usernames are only needed to share a story. Reading stays anonymous
         — no likes, no comments, no followers.
       </p>
     </div>
