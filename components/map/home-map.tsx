@@ -17,16 +17,15 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
-
 import {
   MapEmptyHint,
   MapStoryPanel,
   PhilippinesMap,
 } from "@/components/map/philippines-map";
-import { MessageDialog } from "@/components/messages/message-dialog";
+import { useUnreadMessages } from "@/components/messages/messages-unread-provider";
 import { EmotionIcon } from "@/components/story/emotion-icon";
 import { StoryModal } from "@/components/story/story-modal";
+import { StoryThreadDialog } from "@/components/thread/story-thread-dialog";
 import { EMOTIONS } from "@/lib/emotions";
 import {
   findPlaceBySlug,
@@ -36,7 +35,6 @@ import {
 } from "@/lib/locations";
 import { truncate } from "@/lib/format";
 import type { Story } from "@/lib/types";
-import { useViewer } from "@/lib/use-viewer";
 import { cn } from "@/lib/utils";
 
 interface HomeMapProps {
@@ -344,7 +342,7 @@ export function HomeMap({ stories }: HomeMapProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modalStory, setModalStory] = useState<Story | null>(null);
   const [messageStory, setMessageStory] = useState<Story | null>(null);
-  const viewer = useViewer();
+  const { unreadCount } = useUnreadMessages();
   // Only in memory: a refresh brings the welcome panel back.
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const filterRowRef = useRef<HTMLDivElement>(null);
@@ -432,18 +430,10 @@ export function HomeMap({ stories }: HomeMapProps) {
     setMessageStory(null);
   }
 
-  /** Right-click on a pin: open the private composer for its public author. */
+  /** Right-click on a pin: open its public message thread. */
   function handlePinMessage(storyId: string) {
     const story = stories.find((item) => item.id === storyId);
-    if (!story) return;
-    if (!story.author_username) {
-      toast("This story was shared anonymously", {
-        description:
-          "Anonymous stories hide their author, so there's no one to message.",
-      });
-      return;
-    }
-    setMessageStory(story);
+    if (story) setMessageStory(story);
   }
 
   let hintTitle = "No stories here yet. Maybe yours will be the first.";
@@ -530,10 +520,21 @@ export function HomeMap({ stories }: HomeMapProps) {
           </Link>
           <Link
             href="/more"
-            aria-label="Open menu and settings"
-            className="glass-dark pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full text-cream/90 transition-all duration-200 outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
+            aria-label={
+              unreadCount > 0
+                ? `Open menu and settings — ${unreadCount} unread ${
+                    unreadCount === 1 ? "message" : "messages"
+                  }`
+                : "Open menu and settings"
+            }
+            className="glass-dark pointer-events-auto relative grid size-10 shrink-0 place-items-center rounded-full text-cream/90 transition-all duration-200 outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
           >
             <SlidersHorizontal aria-hidden className="size-[18px]" />
+            {unreadCount > 0 ? (
+              <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] leading-none font-extrabold text-ink shadow-[0_4px_12px_-2px_rgba(255,198,41,0.9)]">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            ) : null}
           </Link>
         </div>
       </header>
@@ -733,8 +734,9 @@ export function HomeMap({ stories }: HomeMapProps) {
                   ) : (
                     <p className="mt-1.5 text-[10px] leading-snug text-ash">
                       Gold pins mark stories shared with a place. Tap a pin
-                      or a story chip to preview it — then message its author
-                      privately. On desktop, right-click a pin to message too.
+                      or a story chip to preview it — then open its public
+                      messages to read the thread or reply. On desktop,
+                      right-click a pin to jump straight to messages.
                     </p>
                   )}
                 </div>
@@ -787,7 +789,6 @@ export function HomeMap({ stories }: HomeMapProps) {
       <StoryModal
         story={modalStory}
         open={modalStory !== null}
-        onMessage={setMessageStory}
         onOpenChange={(open) => {
           if (!open) {
             setModalStory(null);
@@ -797,16 +798,13 @@ export function HomeMap({ stories }: HomeMapProps) {
         }}
       />
 
-      {/* Private message composer */}
-      <MessageDialog
-        key={messageStory?.id ?? "closed"}
+      {/* Public story thread */}
+      <StoryThreadDialog
         story={messageStory}
         open={messageStory !== null}
         onOpenChange={(open) => {
           if (!open) setMessageStory(null);
         }}
-        viewerUsername={viewer.username}
-        viewerReady={viewer.ready}
       />
 
     </section>
