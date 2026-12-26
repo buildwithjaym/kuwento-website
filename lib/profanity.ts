@@ -1,5 +1,5 @@
 /**
- * Profanity guard for stories and private messages.
+ * Profanity guard for stories, titles, and public story thread messages.
  *
  * The list below covers the words this community asked us to block, including
  * common Filipino/English variants and easy disguises (letter swaps, repeated
