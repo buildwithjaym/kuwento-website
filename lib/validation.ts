@@ -173,7 +173,7 @@ export const storySubmissionSchema = z
 
 export type StorySubmissionInput = z.infer<typeof storySubmissionSchema>;
 
-/** Private message sent to a storyteller from the map or a story page. */
+/** Public message posted on a story's thread. */
 export const messageSchema = z
   .object({
     storyId: z.string().min(1, "Story not found.").max(64),
@@ -185,7 +185,7 @@ export const messageSchema = z
         MESSAGE_MAX_LENGTH,
         `Keep your message under ${MESSAGE_MAX_LENGTH} characters.`,
       ),
-    /** When true, the recipient cannot see the sender's username. */
+    /** When true, the public thread shows "Anonymous" instead of a username. */
     isAnonymous: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
