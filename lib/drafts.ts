@@ -1,7 +1,9 @@
+import { normalizeStoryKind, type StoryKind } from "@/lib/story-kinds";
 import { EMOTION_VALUES, type EmotionValue } from "@/lib/types";
 
 export type DraftStep = 1 | 2 | 3 | 4;
-export type DraftLocationMode = "approximate" | "manual" | "none";
+/** Location is required, so old "none" drafts are migrated to "manual". */
+export type DraftLocationMode = "approximate" | "manual";
 
 /** Structural match for a picked city/municipality plus optional barangay. */
 export interface DraftPlace {
@@ -23,6 +25,8 @@ export interface DraftGeo {
 export interface StoryDraft {
   version: 1;
   step: DraftStep;
+  /** Writing format picked in the share flow (Note, Thought, Piece, Rant). */
+  kind: StoryKind | null;
   emotion: EmotionValue | null;
   customEmotion: string;
   title: string;
@@ -103,13 +107,24 @@ export function normalizeDraft(raw: unknown): StoryDraft | null {
       ? (data.emotion as EmotionValue)
       : null;
 
-  const locationMode: DraftLocationMode =
+  const rawMode =
     data.locationMode === "approximate" || data.locationMode === "manual"
       ? data.locationMode
-      : "none";
+      : "manual";
 
-  const place = normalizePlace(data.place);
-  const geo = normalizeGeo(data.geo);
+  const savedPlace = normalizePlace(data.place);
+  const savedGeo = normalizeGeo(data.geo);
+
+  // Legacy drafts saved without a place ("none") or with missing coordinates
+  // fall back to manual placement so the writer can pick a place.
+  const locationMode: DraftLocationMode =
+    rawMode === "approximate"
+      ? savedGeo
+        ? "approximate"
+        : "manual"
+      : "manual";
+  const place = locationMode === "manual" ? savedPlace : null;
+  const geo = locationMode === "approximate" ? savedGeo : null;
   const title = cleanString(data.title, MAX_TITLE);
   const message = cleanString(data.message, MAX_MESSAGE);
   const customEmotion = cleanString(data.customEmotion, MAX_CUSTOM_EMOTION);
@@ -127,8 +142,7 @@ export function normalizeDraft(raw: unknown): StoryDraft | null {
     step === 4 &&
     !(
       (locationMode === "manual" && place) ||
-      (locationMode === "approximate" && geo) ||
-      locationMode === "none"
+      (locationMode === "approximate" && geo)
     )
   ) {
     step = 3;
@@ -137,13 +151,14 @@ export function normalizeDraft(raw: unknown): StoryDraft | null {
   return {
     version: 1,
     step,
+    kind: normalizeStoryKind(data.kind),
     emotion,
     customEmotion,
     title,
     message,
     locationMode,
-    place: locationMode === "manual" ? place : null,
-    geo: locationMode === "approximate" ? geo : null,
+    place,
+    geo,
     isAnonymous: data.isAnonymous === true,
     prompt: typeof data.prompt === "string" ? data.prompt.slice(0, 160) : null,
     updatedAt: isFiniteNumber(data.updatedAt) ? data.updatedAt : Date.now(),
@@ -207,5 +222,5 @@ export function draftSummary(draft: StoryDraft): string {
   const title = draft.title.trim();
   const message = draft.message.trim().replace(/\s+/g, " ");
   if (title && message) return `${title} — ${message}`;
-  return title || message || "A kwento in progress";
+  return title || message || "A story in progress";
 }
