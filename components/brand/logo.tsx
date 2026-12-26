@@ -32,7 +32,7 @@ export function Logo({
     <span className={cn("inline-flex select-none flex-col items-center", className)}>
       <span className={cn("relative inline-block font-script leading-none tracking-tight", s.text)}>
         <span className="text-gold-gradient drop-shadow-[0_4px_24px_rgba(255,198,41,0.28)]">
-          KWENTO
+          LetItOut
         </span>
         <Sparkles
           aria-hidden
@@ -83,7 +83,7 @@ export function Logo({
   return (
     <Link
       href={href}
-      aria-label="KWENTO — home"
+      aria-label="LetItOut — home"
       className="inline-flex rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
     >
       {content}
