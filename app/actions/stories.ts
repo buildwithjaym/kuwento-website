@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { PROFANITY_STORY_ERROR } from "@/lib/profanity";
 import { storySubmissionSchema, firstZodError } from "@/lib/validation";
 import { hashSubmitter, extractClientIp } from "@/lib/security";
 import {
@@ -21,34 +22,43 @@ export type SubmitStoryResult =
 function mapError(message: string): { error: string; code: "AUTH" | "ERROR" } {
   if (message.includes("AUTH_REQUIRED") || message.includes("PROFILE_REQUIRED")) {
     return {
-      error: "Create an account or sign in to share your kwento.",
+      error: "Create an account or sign in to share your story.",
       code: "AUTH",
     };
   }
   if (message.includes("RATE_LIMITED")) {
     return {
       error:
-        "You've shared several kwentos in the last hour. Please take a breather and try again later.",
+        "You've shared several stories in the last hour. Please take a breather and try again later.",
       code: "ERROR",
     };
   }
   if (message.includes("INVALID_MESSAGE")) {
     return {
-      error: "Your kwento needs between 10 and 1,500 characters.",
+      error: "Your story needs between 10 and 1,500 characters.",
       code: "ERROR",
     };
   }
   if (message.includes("CUSTOM_EMOTION_REQUIRED")) {
     return { error: "Name the feeling in a word or two.", code: "ERROR" };
   }
+  if (message.includes("PROFANITY_BLOCKED")) {
+    return { error: PROFANITY_STORY_ERROR, code: "ERROR" };
+  }
+  if (message.includes("LOCATION_REQUIRED")) {
+    return {
+      error: "Add a city, province, or approximate area before publishing.",
+      code: "ERROR",
+    };
+  }
   if (message.includes("LOCATION_OUT_OF_BOUNDS")) {
     return {
-      error: "KWENTO stories are only for places within the Philippines.",
+      error: "LetItOut stories are only for places within the Philippines.",
       code: "ERROR",
     };
   }
   return {
-    error: "We couldn't publish your kwento right now. Please try again in a moment.",
+    error: "We couldn't publish your story right now. Please try again in a moment.",
     code: "ERROR",
   };
 }
@@ -99,7 +109,7 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     if (!isWithinPhilippines(input.latitude, input.longitude)) {
       return {
         ok: false,
-        error: "KWENTO stories are only for places within the Philippines.",
+        error: "LetItOut stories are only for places within the Philippines.",
         code: "ERROR",
       };
     }
@@ -122,6 +132,21 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     longitude = approx.longitude;
   }
 
+  // Location is required for every submission. Both schema branches above
+  // should already guarantee this, but never let a story through without one.
+  if (
+    !city ||
+    !province ||
+    latitude == null ||
+    longitude == null
+  ) {
+    return {
+      ok: false,
+      error: "Add a city, province, or approximate area before publishing.",
+      code: "ERROR",
+    };
+  }
+
   const customEmotion =
     input.emotion === "other" ? (input.customEmotion?.trim() || null) : null;
 
@@ -134,7 +159,7 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
     };
   }
 
-  // Sharing requires an account so every kwento has a storyteller page and
+  // Sharing requires an account so every story has a storyteller page and
   // abuse can be limited. The database re-checks this via auth.uid().
   const {
     data: { user },
@@ -142,7 +167,7 @@ export async function submitStoryAction(raw: unknown): Promise<SubmitStoryResult
   if (!user) {
     return {
       ok: false,
-      error: "Create an account or sign in to share your kwento.",
+      error: "Create an account or sign in to share your story.",
       code: "AUTH",
     };
   }
