@@ -45,7 +45,7 @@ export function SavedStoriesView() {
   function handleRemove(storyId: string) {
     const ok = removeSavedStory(storyId);
     if (!ok) {
-      toast.error("Couldn't remove that kwento", {
+      toast.error("Couldn't remove that story", {
         description: "Storage may be blocked in this browser.",
       });
       return;
@@ -61,13 +61,13 @@ export function SavedStoriesView() {
     const ok = clearSavedStories();
     setConfirmClear(false);
     if (!ok) {
-      toast.error("Couldn't clear saved kwentos", {
+      toast.error("Couldn't clear saved stories", {
         description: "Storage may be blocked in this browser.",
       });
       return;
     }
     setSelectedId(null);
-    toast("Saved kwentos cleared", {
+    toast("Saved stories cleared", {
       description: "New saves will appear here again.",
     });
   }
@@ -77,7 +77,7 @@ export function SavedStoriesView() {
       <div className="flex items-center justify-between">
         <BackButton fallbackHref="/more" />
         <h1 className="text-[15px] font-semibold tracking-tight text-cream">
-          Saved kwentos
+          Saved stories
         </h1>
         <span className="grid size-10 place-items-center rounded-full border border-gold/25 bg-gold/10 text-gold">
           <Bookmark aria-hidden className="size-[18px]" />
@@ -92,7 +92,7 @@ export function SavedStoriesView() {
           Stories for no-signal moments.
         </h2>
         <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-ash">
-          Saved privately in this browser - no account needed. Tap a kwento to
+          Saved privately in this browser - no account needed. Tap a story to
           read it here, even when the signal drops.
         </p>
       </header>
@@ -116,7 +116,7 @@ export function SavedStoriesView() {
         )}
         <span className="ml-auto inline-flex items-center gap-1.5">
           <Bookmark aria-hidden className="size-3.5 text-gold" />
-          {saved.length} {saved.length === 1 ? "kwento" : "kwentos"}
+          {saved.length} {saved.length === 1 ? "story" : "stories"}
         </span>
       </div>
 
@@ -126,7 +126,7 @@ export function SavedStoriesView() {
         <div className="mt-3 flex items-center justify-end">
           {confirmClear ? (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-ash">Remove all saved kwentos?</span>
+              <span className="text-ash">Remove all saved stories?</span>
               <button
                 type="button"
                 onClick={handleClearAll}
@@ -162,7 +162,7 @@ export function SavedStoriesView() {
               <Bookmark aria-hidden className="size-6" />
             </span>
             <p className="mt-4 font-display text-2xl leading-snug font-medium text-cream">
-              No saved kwentos yet.
+              No saved stories yet.
             </p>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ash">
               Tap <strong className="font-semibold text-cream">Save</strong> on
@@ -175,7 +175,7 @@ export function SavedStoriesView() {
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-gold px-5 py-3 text-sm font-bold text-ink transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#141416] active:scale-[0.98]"
               >
                 <BookOpen aria-hidden className="size-4" />
-                Explore kwentos
+                Explore stories
               </Link>
               <Link
                 href="/random"
@@ -212,7 +212,7 @@ export function SavedStoriesView() {
                   <button
                     type="button"
                     onClick={() => setSelectedId(story.id)}
-                    aria-label={`Read saved kwento: ${
+                    aria-label={`Read saved story: ${
                       story.title?.trim() || truncate(story.message, 60)
                     }`}
                     className="group mt-3 block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#1b1b1e]"
@@ -261,8 +261,8 @@ export function SavedStoriesView() {
                       type="button"
                       onClick={() => handleRemove(story.id)}
                       aria-label={`Remove ${
-                        story.title?.trim() || "this kwento"
-                      } from saved kwentos`}
+                        story.title?.trim() || "this story"
+                      } from saved stories`}
                       className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-ash transition-colors outline-none hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-300/70"
                     >
                       <Trash2 aria-hidden className="size-3.5" />
@@ -278,7 +278,7 @@ export function SavedStoriesView() {
                 href="/explore"
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-cream transition-colors outline-none hover:border-gold/45 hover:bg-gold/[0.08] hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.98]"
               >
-                Find more kwentos to save
+                Find more stories to save
               </Link>
             </div>
           </div>
@@ -286,7 +286,7 @@ export function SavedStoriesView() {
       </section>
 
       <p className="mt-5 text-center text-[11px] leading-relaxed text-ash/70">
-        Saved kwentos live only in this browser&apos;s storage on this device.
+        Saved stories live only in this browser&apos;s storage on this device.
         Clearing browsing data removes them.
       </p>
 
