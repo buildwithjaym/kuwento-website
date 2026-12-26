@@ -31,19 +31,19 @@ export function OfflineView() {
           </h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-ash">
             {online
-              ? "Your connection is back. Open the map for new kwentos, or keep reading the ones you saved on this device."
-              : "No signal? Your saved kwentos are still here on this device, ready to read without a connection."}
+              ? "Your connection is back. Open the map for new stories, or keep reading the ones you saved on this device."
+              : "No signal? Your saved stories are still here on this device, ready to read without a connection."}
           </p>
 
           {savedCount > 0 ? (
             <p className="mx-auto mt-4 inline-flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/[0.08] px-3.5 py-1.5 text-xs font-semibold text-gold">
               <Bookmark aria-hidden className="size-3.5 fill-gold" />
-              {savedCount} saved {savedCount === 1 ? "kwento" : "kwentos"} on this
+              {savedCount} saved {savedCount === 1 ? "story" : "stories"} on this
               device
             </p>
           ) : (
             <p className="mx-auto mt-4 max-w-xs text-xs leading-relaxed text-ash/75">
-              You haven&apos;t saved any kwentos yet. When you&apos;re back
+              You haven&apos;t saved any stories yet. When you&apos;re back
               online, tap Save on any story to keep it for offline reading.
             </p>
           )}
@@ -54,7 +54,7 @@ export function OfflineView() {
               className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-6 py-3.5 text-[15px] font-bold text-ink shadow-[0_14px_36px_-10px_rgba(255,198,41,0.8)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#141416] active:scale-[0.99]"
             >
               <Bookmark aria-hidden className="size-4" />
-              {savedCount > 0 ? "Read saved kwentos" : "Open saved kwentos"}
+              {savedCount > 0 ? "Read saved stories" : "Open saved stories"}
             </Link>
 
             {online ? (
@@ -77,7 +77,7 @@ export function OfflineView() {
           </div>
 
           <p className="mt-5 text-[11px] leading-relaxed text-ash/70">
-            Saved kwentos live only in this browser on this device. New stories
+            Saved stories live only in this browser on this device. New stories
             need a connection.
           </p>
         </div>
