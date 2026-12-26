@@ -13,10 +13,10 @@ export interface ViewerState {
 const SIGNED_OUT: ViewerState = { ready: true, username: null };
 
 /**
- * Lightweight client-side session reader for interactive touches like
- * "message @author". Pages that already know the session on the server don't
- * need this; the map and story pages stay cacheable and resolve the viewer
- * here instead.
+ * Lightweight client-side session reader for interactive touches like the
+ * public thread composer. Pages that already know the session on the server
+ * don't need this; the map and story pages stay cacheable and resolve the
+ * viewer here instead.
  */
 export function useViewer(): ViewerState {
   const [viewer, setViewer] = useState<ViewerState>({
