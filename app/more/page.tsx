@@ -8,6 +8,7 @@ import {
   HeartHandshake,
   Info,
   LogIn,
+  MessageCircle,
   NotebookPen,
   Route,
   Settings2,
@@ -18,38 +19,47 @@ import { BrandBanner } from "@/components/brand/brand-banner";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { getSessionProfile } from "@/lib/auth";
+import { SITE_HOST } from "@/lib/brand";
+import { getMyMessages } from "@/lib/data/messages";
 import { initials, profileName } from "@/lib/format";
 
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "More",
-  description: "About KWENTO, how it works, privacy, guidelines, settings, and more.",
+  description:
+    "About LetItOut, how it works, privacy, guidelines, messages, settings, and more.",
 };
 
 const MENU_ITEMS = [
   {
     href: "/more/about",
-    title: "About KWENTO",
+    title: "About LetItOut",
     subtitle: "A little story from somewhere.",
     icon: Info,
   },
   {
     href: "/more/how-it-works",
-    title: "How KWENTO Works",
+    title: "How LetItOut Works",
     subtitle: "Discover, share, connect — step by step.",
     icon: Route,
   },
   {
     href: "/my-kwentos",
-    title: "My Kwentos",
+    title: "My Stories",
     subtitle: "Your stories, including anonymous ones only you can see.",
     icon: NotebookPen,
   },
   {
+    href: "/messages",
+    title: "Messages",
+    subtitle: "Private notes people sent you about your stories.",
+    icon: MessageCircle,
+  },
+  {
     href: "/saved",
-    title: "Saved Kwentos",
-    subtitle: "Read offline - stored privately on this device.",
+    title: "Saved Stories",
+    subtitle: "Read offline — stored privately on this device.",
     icon: Bookmark,
   },
   {
@@ -61,13 +71,13 @@ const MENU_ITEMS = [
   {
     href: "/more/guidelines",
     title: "Community Guidelines",
-    subtitle: "Keeping KWENTO kind and safe.",
+    subtitle: "Keeping LetItOut kind and safe.",
     icon: HeartHandshake,
   },
   {
     href: "/report",
     title: "Report a Story",
-    subtitle: "Help keep KWENTO safe.",
+    subtitle: "Help keep LetItOut safe.",
     icon: Flag,
   },
   {
@@ -80,6 +90,11 @@ const MENU_ITEMS = [
 
 export default async function MorePage() {
   const session = await getSessionProfile();
+  const inbox = session?.profile ? await getMyMessages() : null;
+  const unreadCount =
+    inbox?.reachable && inbox.ready
+      ? inbox.messages.filter((message) => !message.read_at).length
+      : 0;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-[max(20px,env(safe-area-inset-top))] pb-28 md:px-8 md:pt-10 md:pb-16">
@@ -88,7 +103,7 @@ export default async function MorePage() {
           <h1 className="font-display text-[32px] leading-none font-medium tracking-tight text-cream md:text-4xl">
             More
           </h1>
-          <p className="mt-2 text-[13px] text-ash">A little more about KWENTO.</p>
+          <p className="mt-2 text-[13px] text-ash">A little more about LetItOut.</p>
         </div>
         <Link
           href="/more/settings"
@@ -120,7 +135,7 @@ export default async function MorePage() {
                   {profileName(session.profile)}
                 </Link>
                 <p className="truncate text-xs text-ash">
-                  kuwento.vercel.app/{session.profile.username}
+                  {SITE_HOST}/{session.profile.username}
                 </p>
               </div>
               <SignOutButton compact className="size-9 !px-0" />
@@ -131,7 +146,19 @@ export default async function MorePage() {
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gold/10 px-4 py-2 text-xs font-bold text-gold ring-1 ring-gold/30 transition-colors hover:bg-gold/15"
               >
                 <NotebookPen aria-hidden className="size-3.5" />
-                My Kwentos
+                My Stories
+              </Link>
+              <Link
+                href="/messages"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-cream/90 transition-colors hover:border-gold/40 hover:text-gold"
+              >
+                <MessageCircle aria-hidden className="size-3.5" />
+                Messages
+                {unreadCount > 0 ? (
+                  <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-extrabold text-ink">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
               </Link>
               <Link
                 href={`/${session.profile.username}`}
@@ -162,8 +189,8 @@ export default async function MorePage() {
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-ash">
                   Sign in with email and password to claim{" "}
-                  <span className="text-gold/90">kuwento.vercel.app/your_username</span> and
-                  collect the kwentos you share.
+                  <span className="text-gold/90">{SITE_HOST}/your_username</span> and
+                  collect the stories you share.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link
@@ -209,6 +236,11 @@ export default async function MorePage() {
                   {item.subtitle}
                 </span>
               </span>
+              {item.href === "/messages" && unreadCount > 0 ? (
+                <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-gold px-1.5 text-[11px] font-extrabold text-ink shadow-[0_4px_14px_-4px_rgba(255,198,41,0.9)]">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              ) : null}
               <ChevronRight
                 aria-hidden
                 className="size-4 shrink-0 text-ash/70 transition-transform group-hover:translate-x-0.5 group-hover:text-gold"
@@ -222,7 +254,7 @@ export default async function MorePage() {
 
       {!session?.profile?.is_admin ? (
         <p className="mt-5 text-center text-[11px] text-ash/70">
-          Are you a KWENTO moderator?{" "}
+          Are you a LetItOut moderator?{" "}
           <Link
             href="/login?next=/admin"
             className="font-semibold text-gold/85 underline-offset-4 hover:text-gold hover:underline"
@@ -234,7 +266,7 @@ export default async function MorePage() {
 
       <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[11px] text-ash/70">
         Made with <Heart aria-hidden className="size-3 fill-gold text-gold" /> in the
-        Philippines · KWENTO
+        Philippines · LetItOut
       </p>
     </div>
   );
