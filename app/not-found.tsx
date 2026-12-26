@@ -18,7 +18,7 @@ export default function NotFound() {
       </h1>
       <p className="mt-2 max-w-sm text-sm leading-relaxed text-ash">
         The page you&apos;re looking for may have been moved, removed, or never
-        existed. There are plenty of other kwentos waiting for you.
+        existed. There are plenty of other stories waiting for you.
       </p>
 
       <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
@@ -41,7 +41,7 @@ export default function NotFound() {
           className="inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-semibold text-gold/90 transition-colors hover:text-gold"
         >
           <Sparkles aria-hidden className="size-3.5" />
-          Share your kwento
+          Share your story
         </Link>
       </div>
     </main>
