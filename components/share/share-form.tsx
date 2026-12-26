@@ -63,10 +63,19 @@ import {
   WRITING_PROMPTS,
   type WritingPrompt,
 } from "@/lib/prompts";
+import {
+  PROFANITY_STORY_ERROR,
+  hasProfanity,
+} from "@/lib/profanity";
+import {
+  STORY_KIND_LIST,
+  getStoryKind,
+  type StoryKind,
+} from "@/lib/story-kinds";
 import type { EmotionValue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type LocationMode = "approximate" | "manual" | "none";
+type LocationMode = "approximate" | "manual";
 type Step = 1 | 2 | 3 | 4;
 
 interface GeoResult {
@@ -76,13 +85,6 @@ interface GeoResult {
   province: string | null;
   accuracyMeters?: number;
 }
-
-const STEPS: { id: Step; label: string; hint: string }[] = [
-  { id: 1, label: "Feeling", hint: "How you feel" },
-  { id: 2, label: "Kwento", hint: "Your story" },
-  { id: 3, label: "Place", hint: "Exact city" },
-  { id: 4, label: "Preview", hint: "Before posting" },
-];
 
 function prefersReducedMotion() {
   return (
@@ -186,21 +188,33 @@ async function resolveExactPhilippineCity(
 export function ShareForm({
   username,
   initialPlace = null,
+  initialKind = null,
 }: {
   username: string | null;
   /** Optional place page context, e.g. from "Share from Baguio City". */
   initialPlace?: PhPlace | null;
+  /** Optional starting tone from ?kind=note|thought|piece|rant. */
+  initialKind?: StoryKind | null;
 }) {
   const router = useRouter();
   const draftOwner = username?.trim() || "guest";
   const initialPlaceRef = useRef(initialPlace);
+  const initialKindRef = useRef<StoryKind>(initialKind ?? "note");
   const skipPrefillSaveRef = useRef(Boolean(initialPlace));
   const [step, setStep] = useState<Step>(1);
+  const [kind, setKind] = useState<StoryKind>(initialKind ?? "note");
   const [emotion, setEmotion] = useState<EmotionValue | null>(null);
   const [customEmotion, setCustomEmotion] = useState("");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [locationMode, setLocationMode] = useState<LocationMode>("none");
+  const [locationMode, setLocationMode] = useState<LocationMode>("manual");
+  const kindMeta = getStoryKind(kind);
+  const steps: { id: Step; label: string; hint: string }[] = [
+    { id: 1, label: "Feeling", hint: "How you feel" },
+    { id: 2, label: kindMeta.label, hint: "Your story" },
+    { id: 3, label: "Place", hint: "City or area" },
+    { id: 4, label: "Preview", hint: "Before posting" },
+  ];
   const [place, setPlace] = useState<PickedPlace | null>(null);
   const [geoStatus, setGeoStatus] = useState<
     "idle" | "locating" | "ready" | "error"
@@ -244,10 +258,8 @@ export function ShareForm({
             selectedPlace.province,
           )
         : "Choose a place"
-      : locationMode === "approximate"
-        ? placeLabel(geo?.city, geo?.province) ||
-          "Approximate area in the Philippines"
-        : "";
+      : placeLabel(geo?.city, geo?.province) ||
+        "Approximate area in the Philippines";
 
   // Move focus and scroll to the top whenever the step changes, unless the
   // visitor asked for reduced motion.
@@ -267,6 +279,7 @@ export function ShareForm({
         setCustomEmotion(saved.customEmotion);
         setTitle(saved.title);
         setMessage(saved.message);
+        setKind(saved.kind ?? initialKindRef.current);
         setLocationMode(saved.locationMode);
         setPlace(saved.place);
         setGeo(saved.geo);
@@ -300,6 +313,7 @@ export function ShareForm({
     const draft: StoryDraft = {
       version: 1,
       step,
+      kind,
       emotion,
       customEmotion,
       title,
@@ -329,6 +343,7 @@ export function ShareForm({
     draftOwner,
     publishedId,
     step,
+    kind,
     emotion,
     customEmotion,
     title,
@@ -425,19 +440,26 @@ export function ShareForm({
   function validateStep(target: Step): string | null {
     if (target === 1) {
       if (!emotion) return "Choose how you're feeling today.";
-      if (emotion === "other" && customEmotion.trim().length === 0) {
-        return "Name the feeling in a word or two.";
+      if (emotion === "other") {
+        if (customEmotion.trim().length === 0) {
+          return "Name the feeling in a word or two.";
+        }
+        if (hasProfanity(customEmotion)) return PROFANITY_STORY_ERROR;
       }
     }
     if (target === 2) {
       if (title.trim().length > 100) return "Keep the title under 100 characters.";
-      if (message.trim().length < 10) return "Your kwento needs at least 10 characters.";
-      if (message.trim().length > 1500) return "Keep your kwento under 1,500 characters.";
+      if (title.trim() && hasProfanity(title)) return PROFANITY_STORY_ERROR;
+      if (message.trim().length < 10) return "Your story needs at least 10 characters.";
+      if (message.trim().length > 1500) return "Keep your story under 1,500 characters.";
+      if (hasProfanity(message)) return PROFANITY_STORY_ERROR;
     }
     if (target === 3) {
-      if (locationMode === "manual" && !selectedPlace) return "Choose a city or province.";
+      if (locationMode === "manual" && !selectedPlace) {
+        return "Choose a city or province to place your story.";
+      }
       if (locationMode === "approximate" && (!geo || geoStatus !== "ready")) {
-        return "Tap “Use my location” to share your approximate area, or choose another option.";
+        return "Tap “Use my location” to share your approximate area, or choose a place instead.";
       }
     }
     return null;
@@ -481,6 +503,16 @@ export function ShareForm({
       return;
     }
 
+    if (
+      hasProfanity(message) ||
+      (title.trim() && hasProfanity(title)) ||
+      (emotion === "other" && hasProfanity(customEmotion))
+    ) {
+      setFormError(PROFANITY_STORY_ERROR);
+      toast.error(PROFANITY_STORY_ERROR);
+      return;
+    }
+
     const payload = {
       title: title.trim() || null,
       message: message.trim(),
@@ -491,9 +523,7 @@ export function ShareForm({
       city:
         locationMode === "manual"
           ? (selectedPlace?.city ?? null)
-          : locationMode === "approximate"
-            ? (geo?.city ?? null)
-            : null,
+          : (geo?.city ?? null),
       barangay:
         locationMode === "manual"
           ? (selectedPlace?.barangay ?? null)
@@ -501,21 +531,15 @@ export function ShareForm({
       province:
         locationMode === "manual"
           ? (selectedPlace?.province ?? null)
-          : locationMode === "approximate"
-            ? (geo?.province ?? null)
-            : null,
+          : (geo?.province ?? null),
       latitude:
         locationMode === "approximate"
           ? (geo?.latitude ?? null)
-          : locationMode === "manual"
-            ? (selectedPlace?.lat ?? null)
-            : null,
+          : (selectedPlace?.lat ?? null),
       longitude:
         locationMode === "approximate"
           ? (geo?.longitude ?? null)
-          : locationMode === "manual"
-            ? (selectedPlace?.lng ?? null)
-            : null,
+          : (selectedPlace?.lng ?? null),
     };
 
     startTransition(async () => {
@@ -526,7 +550,7 @@ export function ShareForm({
         setDraftState("idle");
         setDraftRestored(false);
         setPublishedId(result.id);
-        toast.success("Your kwento is live!", {
+        toast.success(kindMeta.toastTitle, {
           description: "It's on the map for everyone to discover.",
         });
         scrollToTop();
@@ -546,11 +570,12 @@ export function ShareForm({
     setDraftState("idle");
     setDraftRestored(false);
     setStep(1);
+    setKind(initialKindRef.current);
     setEmotion(null);
     setCustomEmotion("");
     setTitle("");
     setMessage("");
-    setLocationMode("none");
+    setLocationMode("manual");
     setPlace(null);
     setGeo(null);
     setGeoStatus("idle");
@@ -624,20 +649,18 @@ export function ShareForm({
         ? `/?lat=${geo.latitude}&lng=${geo.longitude}&zoom=12`
         : locationMode === "manual" && resolvedPlace
           ? `/?place=${placeSlug(resolvedPlace)}`
-          : null;
+          : "/";
     const storyPlaceLabel =
       locationMode === "manual" && place
         ? placeLabel(place.city, place.province)
-        : locationMode === "approximate"
-          ? placeLabel(geo?.city, geo?.province) ||
-            "Approximate area in the Philippines"
-          : "";
+        : placeLabel(geo?.city, geo?.province) ||
+          "Approximate area in the Philippines";
 
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col px-4 pt-[max(14px,env(safe-area-inset-top))] pb-28 md:px-8 md:pt-10 md:pb-16">
         <div className="flex items-center justify-between">
           <BackButton fallbackHref="/" />
-          <h1 className="text-[15px] font-semibold text-cream">Share Your Kwento</h1>
+          <h1 className="text-[15px] font-semibold text-cream">{kindMeta.action}</h1>
           <span className="grid size-10 place-items-center text-gold" aria-hidden>
             <Sparkles className="size-5" />
           </span>
@@ -653,7 +676,7 @@ export function ShareForm({
             <Check aria-hidden className="relative size-8" strokeWidth={2.5} />
           </div>
           <h2 className="relative mt-5 font-display text-[26px] leading-tight font-medium text-cream sm:text-3xl">
-            Your kwento is live!
+            {kindMeta.successHeading}
           </h2>
           <p className="relative mt-2 max-w-sm text-sm leading-relaxed text-ash">
             {isAnonymous ? (
@@ -716,17 +739,10 @@ export function ShareForm({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/[0.06] pt-2.5 text-[11px] text-ash">
-              {locationMode === "none" ? (
-                <span className="inline-flex items-center gap-1">
-                  <CloudOff aria-hidden className="size-3.5 text-gold/80" />
-                  No map pin · appears in Explore only
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-cream/85">
-                  <MapPin aria-hidden className="size-3.5 text-gold" />
-                  {storyPlaceLabel}
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1 text-cream/85">
+                <MapPin aria-hidden className="size-3.5 text-gold" />
+                {storyPlaceLabel}
+              </span>
               <span className="text-white/25">·</span>
               <span>Just now</span>
               <span className="text-white/25">·</span>
@@ -751,40 +767,33 @@ export function ShareForm({
             />
             <div className="grid grid-cols-2 gap-2.5">
               <CopyLinkButton storyId={publishedId} variant="pill" />
-              {mapHref ? (
-                <Link
-                  href={mapHref}
-                  className="flex w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-4 py-3.5 text-sm font-semibold text-cream transition-all outline-none hover:border-gold/45 hover:bg-gold/[0.08] hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
-                >
-                  <MapPin aria-hidden className="size-4 text-gold" />
-                  View on map
-                </Link>
-              ) : (
-                <span className="flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.02] px-4 py-3.5 text-sm font-medium text-ash/70">
-                  <CloudOff aria-hidden className="size-4" />
-                  No map pin
-                </span>
-              )}
+              <Link
+                href={mapHref}
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-4 py-3.5 text-sm font-semibold text-cream transition-all outline-none hover:border-gold/45 hover:bg-gold/[0.08] hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]"
+              >
+                <MapPin aria-hidden className="size-4 text-gold" />
+                View on map
+              </Link>
             </div>
             <button
               type="button"
               onClick={resetForm}
               className="rounded-full border border-white/12 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-cream transition-colors outline-none hover:border-gold/40 hover:text-gold focus-visible:ring-2 focus-visible:ring-gold/70"
             >
-              Share another kwento
+              Let it out again
             </button>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs font-semibold">
               <Link
                 href={`/story/${publishedId}`}
                 className="text-gold/90 underline-offset-4 transition-colors hover:text-gold hover:underline"
               >
-                View your kwento
+                View your {kindMeta.noun}
               </Link>
               <Link
                 href="/my-kwentos"
                 className="text-gold/90 underline-offset-4 transition-colors hover:text-gold hover:underline"
               >
-                My Kwentos
+                My Stories
               </Link>
               <PostcardLink
                 storyId={publishedId}
@@ -816,7 +825,7 @@ export function ShareForm({
           </button>
         )}
         <h1 className="text-[15px] font-semibold tracking-tight text-cream">
-          Share Your Kwento
+          {kindMeta.action}
         </h1>
         <span className="grid size-10 place-items-center text-gold" aria-hidden>
           <Sparkles className="size-5" />
@@ -850,7 +859,7 @@ export function ShareForm({
 
       {/* Stepper */}
       <ol className="mt-4 flex items-stretch gap-1.5" aria-label="Sharing steps">
-        {STEPS.map((item, index) => {
+        {steps.map((item, index) => {
           const state = item.id < step ? "done" : item.id === step ? "current" : "upcoming";
           return (
             <li key={item.id} className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -897,7 +906,7 @@ export function ShareForm({
                   </span>
                 </span>
               </button>
-              {index < STEPS.length - 1 ? (
+              {index < steps.length - 1 ? (
                 <span
                   aria-hidden
                   className={cn(
@@ -1047,7 +1056,7 @@ export function ShareForm({
                   tabIndex={-1}
                   className="font-display text-[26px] leading-[1.15] font-medium tracking-tight text-cream outline-none sm:text-3xl"
                 >
-                  Write your kwento.
+                  {kindMeta.stepHeading}
                 </h2>
                 <button
                   type="button"
@@ -1063,8 +1072,45 @@ export function ShareForm({
                 </button>
               </div>
               <p className="mt-1.5 text-sm leading-relaxed text-ash">
-                Short or long - write it the way you&apos;d tell a friend.
+                {kindMeta.helper}
               </p>
+
+              {/* Choose the broad name for this submission: Note, Thought, Piece, or Rant. */}
+              <div className="mt-4">
+                <p className="text-[11px] font-semibold tracking-[0.14em] text-ash/85 uppercase">
+                  What are you sharing?
+                </p>
+                <div
+                  className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+                  role="group"
+                  aria-label="What are you sharing?"
+                >
+                  {STORY_KIND_LIST.map((item) => {
+                    const active = kind === item.value;
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => setKind(item.value)}
+                        aria-pressed={active}
+                        className={cn(
+                          "rounded-full border px-3 py-2 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.97]",
+                          active
+                            ? "border-gold bg-gold/[0.12] text-gold shadow-[0_8px_20px_-12px_rgba(255,198,41,0.8)]"
+                            : "border-white/[0.07] bg-[#18181b] text-cream/75 hover:border-gold/35 hover:text-gold",
+                        )}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {kindMeta.note ? (
+                  <p className="mt-2 text-[11px] leading-relaxed text-ash/85">
+                    {kindMeta.note}
+                  </p>
+                ) : null}
+              </div>
 
               {/* Need a spark? A small, one-tap story starter bar. */}
               <section
@@ -1126,7 +1172,7 @@ export function ShareForm({
 
                 <p role="status" aria-live="polite" className="sr-only">
                   {activePromptObj && openingIncluded
-                    ? `${activePromptObj.label}: first line added to your kwento.`
+                    ? `${activePromptObj.label}: first line added to your story.`
                     : ""}
                 </p>
               </section>
@@ -1161,7 +1207,7 @@ export function ShareForm({
                     maxLength={1500}
                     rows={7}
                     required
-                    placeholder="Your story starts here..."
+                    placeholder={kindMeta.placeholder}
                     aria-describedby="story-message-hint"
                     className="min-h-[170px] w-full resize-y rounded-2xl border border-white/[0.07] bg-[#161619] p-4 pb-9 text-[15px] leading-relaxed text-cream placeholder:text-ash/55 outline-none transition-colors focus:border-gold/60 focus:ring-2 focus:ring-gold/25"
                   />
@@ -1191,11 +1237,10 @@ export function ShareForm({
                 Where is this story from?
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ash">
-                Add an approximate place so others can find your kwento on the map — or
-                leave it out.
+                Add an approximate place so others can find your story on the map.
               </p>
 
-              <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 {(
                   [
                     {
@@ -1207,11 +1252,6 @@ export function ShareForm({
                       value: "manual" as const,
                       label: "Choose a place",
                       icon: MapPin,
-                    },
-                    {
-                      value: "none" as const,
-                      label: "No location",
-                      icon: CloudOff,
                     },
                   ] as const
                 ).map((option) => {
@@ -1321,12 +1361,6 @@ export function ShareForm({
                   }}
                 />
               ) : null}
-
-              {locationMode === "none" ? (
-                <p className="animate-rise mt-3 rounded-2xl border border-white/[0.07] bg-[#141416] px-4 py-3 text-xs leading-relaxed text-ash">
-                  Your kwento will appear in Explore without a map pin.
-                </p>
-              ) : null}
             </div>
           ) : null}
 
@@ -1341,7 +1375,7 @@ export function ShareForm({
                 tabIndex={-1}
                 className="mt-1.5 font-display text-[26px] leading-[1.15] font-medium tracking-tight text-cream outline-none sm:text-3xl"
               >
-                Preview your kwento.
+                Preview your story.
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ash">
                 Choose how you want to be credited, then review how your story will look
@@ -1431,7 +1465,7 @@ export function ShareForm({
                     {(
                       [
                         { step: 1 as Step, label: "Feeling" },
-                        { step: 2 as Step, label: "Kwento" },
+                        { step: 2 as Step, label: kindMeta.label },
                         { step: 3 as Step, label: "Place" },
                       ] as const
                     ).map((item) => (
@@ -1471,7 +1505,7 @@ export function ShareForm({
                     ) : null}
                     <div
                       role="group"
-                      aria-label="Scrollable kwento preview"
+                      aria-label={`Scrollable ${kindMeta.noun} preview`}
                       tabIndex={0}
                       className="mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain rounded-lg pr-1 outline-none focus-visible:ring-1 focus-visible:ring-gold/40"
                     >
@@ -1483,17 +1517,10 @@ export function ShareForm({
                 </div>
 
                 <div className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-ash">
-                  {locationMode === "none" ? (
-                    <span className="inline-flex items-center gap-1 text-ash">
-                      <CloudOff aria-hidden className="size-3.5 text-gold/80" />
-                      No map pin · appears in Explore only
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-cream/85">
-                      <MapPin aria-hidden className="size-3.5 text-gold" />
-                      {previewPlaceLabel}
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 text-cream/85">
+                    <MapPin aria-hidden className="size-3.5 text-gold" />
+                    {previewPlaceLabel}
+                  </span>
                   <span className="text-white/25">·</span>
                   <span>Just now</span>
                   <span className="text-white/25">·</span>
@@ -1514,7 +1541,7 @@ export function ShareForm({
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-gold" />
                 <span>
                   {isAnonymous
-                    ? "Your identity stays hidden — your username won't appear on this kwento or your profile."
+                    ? "Your identity stays hidden — your username won't appear on this story or your profile."
                     : "Your email is always private — only your username is shown."}{" "}
                   Moderators may remove anything that breaks our{" "}
                   <Link
@@ -1561,7 +1588,7 @@ export function ShareForm({
               onClick={goNext}
               className="flex h-13 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-6 text-[15px] font-bold text-ink shadow-[0_14px_36px_-10px_rgba(255,198,41,0.8)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0d] active:scale-[0.99]"
             >
-              {step === 3 ? "Preview Kwento" : "Continue"}
+              {step === 3 ? "Preview story" : "Continue"}
               <ArrowRight aria-hidden className="size-4" strokeWidth={2.4} />
             </button>
           ) : (
@@ -1575,12 +1602,12 @@ export function ShareForm({
               {isPending ? (
                 <>
                   <Loader2 aria-hidden className="size-5 animate-spin" />
-                  Publishing your kwento…
+                  {kindMeta.publishPending}
                 </>
               ) : (
                 <>
                   <Send aria-hidden className="size-4" strokeWidth={2.4} />
-                  Publish Kwento
+                  {kindMeta.publishLabel}
                   <Sparkles aria-hidden className="size-4" strokeWidth={2.4} />
                 </>
               )}
