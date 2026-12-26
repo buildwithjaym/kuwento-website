@@ -39,7 +39,7 @@ function SplitLine({
   );
 }
 
-/** 1200x630 public postcard for a kwento, used for OG previews and sharing. */
+/** 1200x630 public postcard for a story, used for OG previews and sharing. */
 export function storyPostcardResponse(story: Story) {
   const meta = getEmotionMeta(story.emotion, story.custom_emotion);
   const place = placeLabel(story.city, story.province) || "Somewhere in the Philippines";
@@ -86,7 +86,7 @@ export function storyPostcardResponse(story: Story) {
               color: "#FFC629",
             }}
           >
-            KWENTO
+            LetItOut
           </div>
           <div
             style={{
@@ -175,7 +175,7 @@ export function placePostcardResponse(place: PlacePostcardData) {
   const countLabel =
     place.storyCount == null
       ? "Stories from this place"
-      : `${place.storyCount} ${place.storyCount === 1 ? "kwento" : "kwentos"} from this place`;
+      : `${place.storyCount} ${place.storyCount === 1 ? "story" : "stories"} from this place`;
 
   return new ImageResponse(
     (
@@ -210,7 +210,7 @@ export function placePostcardResponse(place: PlacePostcardData) {
               color: "#FFC629",
             }}
           >
-            KWENTO
+            LetItOut
           </div>
           <div
             style={{
@@ -279,7 +279,7 @@ export function placePostcardResponse(place: PlacePostcardData) {
 
         <SplitLine
           left="Every place has a story."
-          right="Share yours on KWENTO"
+          right="Share yours on LetItOut"
         />
       </div>
     ),
