@@ -79,7 +79,7 @@ function reasonLabel(value: string): string {
 export function AdminDashboard({ data, admin }: AdminDashboardProps) {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>(() => {
-    // New kwentos publish immediately, so land on what needs attention first.
+    // New stories publish immediately, so land on what needs attention first.
     if (data.pending.length > 0) return "pending";
     if (data.reports.length > 0) return "reports";
     return "published";
@@ -173,7 +173,7 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
 
     if (action === "approved") toast.success("Story approved — it's now live on the map.");
     else if (action === "rejected") toast.success("Story rejected. It won't be published.");
-    else toast.success("Story removed from KWENTO.");
+    else toast.success("Story removed from LetItOut.");
 
     if (!opts?.silentHide) markDone(`story:${storyId}`);
     setOpenNotes((prev) => ({ ...prev, [storyId]: false }));
@@ -288,13 +288,13 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-[11px] font-semibold tracking-[0.18em] text-gold/90 uppercase">
-              KWENTO Dashboard
+              LetItOut Dashboard
             </p>
             <h1 className="mt-1.5 font-display text-[30px] leading-none font-medium tracking-tight text-cream md:text-4xl">
               Keep the stories safe.
             </h1>
             <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-ash">
-              Keep published kwentos true to our Community Guidelines. New kwentos
+              Keep published stories true to our Community Guidelines. New stories
               go live instantly, so patrol the map, handle reports, and remove
               anything unsafe. Every action is logged.
             </p>
@@ -357,7 +357,7 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
             onClick={() => setTab("reports")}
           />
           <StatCard
-            label="Live kwentos"
+            label="Live stories"
             value={stats.published}
             icon={ShieldCheck}
             onClick={() => setTab("published")}
@@ -639,7 +639,7 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
               <EmptyPanel
                 icon={Inbox}
                 title="All clear — no pending stories."
-                description="New kwentos go live the moment they're published, so nothing waits here for approval. Any legacy pending stories would appear in this queue."
+                description="New stories go live the moment they're published, so nothing waits here for approval. Any legacy pending stories would appear in this queue."
               />
             )
           ) : null}
@@ -844,8 +844,8 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
                     type="search"
                     value={publishedQuery}
                     onChange={(e) => setPublishedQuery(e.target.value)}
-                    placeholder="Search live kwentos by text, city, or @username…"
-                    aria-label="Search live kwentos"
+                    placeholder="Search live stories by text, city, or @username…"
+                    aria-label="Search live stories"
                     className="h-11 w-full rounded-2xl border border-white/10 bg-[#141417] pr-4 pl-11 text-sm text-cream placeholder:text-ash/55 outline-none transition-colors focus:border-gold/60 focus:ring-2 focus:ring-gold/25"
                   />
                 </div>
@@ -927,7 +927,7 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
                 ) : (
                   <EmptyPanel
                     icon={Search}
-                    title="No matching kwentos."
+                    title="No matching stories."
                     description="Try a different keyword, city, or username."
                   />
                 )}
@@ -936,7 +936,7 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
               <EmptyPanel
                 icon={ShieldCheck}
                 title="No published stories yet."
-                description="Share a kwento from /share and it goes live on the map, in Explore, and here right away."
+                description="Share a story from /share and it goes live on the map, in Explore, and here right away."
               />
             )
           ) : null}
@@ -961,8 +961,8 @@ export function AdminDashboard({ data, admin }: AdminDashboardProps) {
         </section>
 
         <p className="mt-10 text-center text-[11px] leading-relaxed text-ash/60">
-          KWENTO moderation · Public reads and writes are enforced by Supabase Row
-          Level Security. New kwentos publish immediately; removals hide them at once.
+          LetItOut moderation · Public reads and writes are enforced by Supabase Row
+          Level Security. New stories publish immediately; removals hide them at once.
         </p>
       </main>
 
