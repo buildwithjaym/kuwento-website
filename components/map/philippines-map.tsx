@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Crosshair,
+  MessageCircle,
   Minus,
   Plus,
   X,
@@ -149,7 +150,7 @@ const RASTER_FALLBACK: StyleSpecification = {
    MAP STYLE CUSTOMIZATION
 ----------------------------------------- */
 
-// KWENTO palette: a luminous midnight landmass, deep abyssal navy sea, warm
+// LetItOut palette: a luminous midnight landmass, deep abyssal navy sea, warm
 // slate roads, and a refined champagne-gold rim along the Philippine coastline.
 const MAP_PALETTE = {
   land: "#1d1c27",
@@ -676,6 +677,8 @@ interface PhilippinesMapProps {
   emotion: string;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** Right-click (context menu) on a pin asks to message that story's author. */
+  onStoryMessage?: (storyId: string) => void;
   onRecenterReady?: (fn: () => void) => void;
   /** Optional camera target from deep links (?place= or ?lat=&lng=). */
   focus?: {
@@ -691,6 +694,7 @@ export function PhilippinesMap({
   emotion,
   selectedId,
   onSelect,
+  onStoryMessage,
   onRecenterReady,
   focus,
 }: PhilippinesMapProps) {
@@ -699,6 +703,7 @@ export function PhilippinesMap({
   const savedCameraRef = useRef<StoryCamera | null>(null);
 
   const onSelectRef = useRef(onSelect);
+  const onStoryMessageRef = useRef(onStoryMessage);
 
   const [maplibre, setMaplibre] =
     useState<typeof import("maplibre-gl") | null>(null);
@@ -709,6 +714,10 @@ export function PhilippinesMap({
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+
+  useEffect(() => {
+    onStoryMessageRef.current = onStoryMessage;
+  }, [onStoryMessage]);
 
   /* Prepare valid story locations */
 
@@ -846,7 +855,7 @@ export function PhilippinesMap({
 
         map.on("error", (event) => {
           console.error(
-            "KWENTO MapLibre error:",
+            "LetItOut MapLibre error:",
             event.error
           );
         });
@@ -1089,6 +1098,19 @@ export function PhilippinesMap({
             }
           });
 
+          /* RIGHT-CLICK A STORY PIN: PRIVATE MESSAGE ITS AUTHOR */
+
+          map.on("contextmenu", "story-hit", (event) => {
+            event.preventDefault();
+            const feature = event.features?.[0];
+            const id = feature?.properties?.storyId;
+
+            if (id != null) {
+              onSelectRef.current(String(id));
+              onStoryMessageRef.current?.(String(id));
+            }
+          });
+
           /* CLICK CLUSTER */
 
           map.on("click", "story-clusters", (event) => {
@@ -1191,7 +1213,7 @@ export function PhilippinesMap({
         });
       } catch (error) {
         console.error(
-          "KWENTO map initialization failed:",
+          "LetItOut map initialization failed:",
           error
         );
 
@@ -1401,7 +1423,7 @@ export function PhilippinesMap({
         ref={containerRef}
         className="absolute inset-0 h-full w-full"
         role="application"
-        aria-label="Interactive map of the Philippines showing published KWENTO stories"
+        aria-label="Interactive map of the Philippines showing published LetItOut stories"
       />
 
       {maplibre && (
@@ -1460,12 +1482,15 @@ interface MapStoryPanelProps {
   story: Story | null;
   onClose: () => void;
   onOpen: (story: Story) => void;
+  /** Opens the private message composer for this story's author. */
+  onMessage?: (story: Story) => void;
 }
 
 export function MapStoryPanel({
   story,
   onClose,
   onOpen,
+  onMessage,
 }: MapStoryPanelProps) {
   if (!story) return null;
 
@@ -1511,41 +1536,56 @@ export function MapStoryPanel({
         </p>
       </div>
 
-      <div className="mt-3.5 flex items-center justify-between gap-3">
-        <div className="min-w-0 text-[11px] text-ash">
-          {place ? (
-            <span className="truncate">{place} · </span>
-          ) : null}
+      <div className="mt-3.5 text-[11px] text-ash">
+        {place ? (
+          <span className="truncate">{place} · </span>
+        ) : null}
 
-          <TimeAgo
-            iso={story.approved_at ?? story.created_at}
-            withTime
-          />
-        </div>
+        <TimeAgo
+          iso={story.approved_at ?? story.created_at}
+          withTime
+        />
+      </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+      <div className="mt-3 flex items-center gap-2">
+        {story.author_username && onMessage ? (
           <button
             type="button"
-            onClick={() => onOpen(story)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-4 py-2 text-xs font-bold text-ink shadow-[0_8px_22px_-10px_rgba(255,198,41,0.9)] transition-all hover:brightness-105 active:scale-95"
+            onClick={() => onMessage(story)}
+            aria-label={`Message @${story.author_username} privately`}
+            title={`Message @${story.author_username} privately`}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-gold/30 bg-gold/[0.08] px-3.5 py-2 text-xs font-semibold text-gold transition-all outline-none hover:border-gold/60 hover:bg-gold/[0.14] focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
           >
-            <BookOpen
+            <MessageCircle
               aria-hidden
-              className="size-3.5"
-              strokeWidth={2.4}
+              className="size-3.5 shrink-0"
+              strokeWidth={2.3}
             />
-            Read story
+            Message
           </button>
+        ) : null}
 
-          <Link
-            href={`/story/${story.id}`}
-            aria-label="Open story page"
-            title="Open full page"
-            className="grid size-9 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-cream/85 transition-colors hover:border-gold/45 hover:text-gold"
-          >
-            <ArrowUpRight aria-hidden className="size-4" />
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(story)}
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-4 py-2 text-xs font-bold text-ink shadow-[0_8px_22px_-10px_rgba(255,198,41,0.9)] transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95"
+        >
+          <BookOpen
+            aria-hidden
+            className="size-3.5 shrink-0"
+            strokeWidth={2.4}
+          />
+          Read story
+        </button>
+
+        <Link
+          href={`/story/${story.id}`}
+          aria-label="Open story page"
+          title="Open full page"
+          className="grid size-9 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-cream/85 transition-colors hover:border-gold/45 hover:text-gold"
+        >
+          <ArrowUpRight aria-hidden className="size-4" />
+        </Link>
       </div>
     </div>
   );
