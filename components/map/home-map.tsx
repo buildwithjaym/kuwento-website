@@ -17,12 +17,14 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   MapEmptyHint,
   MapStoryPanel,
   PhilippinesMap,
 } from "@/components/map/philippines-map";
+import { MessageDialog } from "@/components/messages/message-dialog";
 import { EmotionIcon } from "@/components/story/emotion-icon";
 import { StoryModal } from "@/components/story/story-modal";
 import { EMOTIONS } from "@/lib/emotions";
@@ -34,6 +36,7 @@ import {
 } from "@/lib/locations";
 import { truncate } from "@/lib/format";
 import type { Story } from "@/lib/types";
+import { useViewer } from "@/lib/use-viewer";
 import { cn } from "@/lib/utils";
 
 interface HomeMapProps {
@@ -150,7 +153,7 @@ function getServerLocationSearch() {
   return "";
 }
 
-/** Gold notification badge with how many kwentos match a feeling. */
+/** Gold notification badge with how many stories match a feeling. */
 function FilterCount({ count, active }: { count: number; active: boolean }) {
   if (count <= 0) return null;
 
@@ -340,6 +343,8 @@ export function HomeMap({ stories }: HomeMapProps) {
   const [emotion, setEmotion] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modalStory, setModalStory] = useState<Story | null>(null);
+  const [messageStory, setMessageStory] = useState<Story | null>(null);
+  const viewer = useViewer();
   // Only in memory: a refresh brings the welcome panel back.
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const filterRowRef = useRef<HTMLDivElement>(null);
@@ -424,32 +429,47 @@ export function HomeMap({ stories }: HomeMapProps) {
     setEmotion(value);
     setSelectedId(null);
     setModalStory(null);
+    setMessageStory(null);
+  }
+
+  /** Right-click on a pin: open the private composer for its public author. */
+  function handlePinMessage(storyId: string) {
+    const story = stories.find((item) => item.id === storyId);
+    if (!story) return;
+    if (!story.author_username) {
+      toast("This story was shared anonymously", {
+        description:
+          "Anonymous stories hide their author, so there's no one to message.",
+      });
+      return;
+    }
+    setMessageStory(story);
   }
 
   let hintTitle = "No stories here yet. Maybe yours will be the first.";
   let hintDescription: string | undefined;
 
   if (stories.length > 0 && filtered.length === 0) {
-    hintTitle = `No ${activeEmotionLabel ?? "matching"} kwentos yet.`;
+    hintTitle = `No ${activeEmotionLabel ?? "matching"} stories yet.`;
     hintDescription =
       "Try another feeling, or share the first one from where you are.";
   }
 
   const all: number = emotionCounts.all ?? 0;
-  const countLabel = `${all} ${all === 1 ? "kwento" : "kwentos"}`;
+  const countLabel = `${all} ${all === 1 ? "story" : "stories"}`;
   const filteredUnplacedNote =
     unplacedStories.length === 0
       ? null
       : pinnedCount === 0
         ? `${
             emotion === "all"
-              ? "These kwentos weren't"
-              : `${activeEmotionLabel ?? "These"} kwentos weren't`
+              ? "These stories weren't"
+              : `${activeEmotionLabel ?? "These"} stories weren't`
           } shared with a place, so they have no map pin. Tap one to read it.`
         : `${unplacedStories.length} ${
             unplacedStories.length === 1
-              ? "kwento wasn't"
-              : "kwentos weren't"
+              ? "story wasn't"
+              : "stories weren't"
           } shared with a place — tap to read.`;
 
   return (
@@ -461,6 +481,7 @@ export function HomeMap({ stories }: HomeMapProps) {
         emotion={emotion}
         selectedId={selectedId}
         onSelect={setSelectedId}
+        onStoryMessage={handlePinMessage}
         focus={mapFocus}
       />
 
@@ -483,7 +504,7 @@ export function HomeMap({ stories }: HomeMapProps) {
           {focusedPlace ? (
             <Link
               href={`/place/${placeSlug(focusedPlace)}`}
-              title={`View all kwentos from ${focusedPlace.city}`}
+              title={`View all stories from ${focusedPlace.city}`}
               className="font-semibold tracking-tight text-cream underline-offset-4 transition-colors hover:text-gold hover:underline"
             >
               {focusedPlace.city}
@@ -505,7 +526,7 @@ export function HomeMap({ stories }: HomeMapProps) {
             className="pointer-events-auto hidden items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FFD75E] via-[#FFC629] to-[#FFC629] px-4 py-2 text-xs font-bold text-ink shadow-[0_8px_22px_-8px_rgba(255,198,41,0.75)] transition-all duration-200 outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95 sm:inline-flex"
           >
             <Sparkles aria-hidden className="size-3.5" strokeWidth={2.4} />
-            Share Kwento
+            Let it out
           </Link>
           <Link
             href="/more"
@@ -558,7 +579,7 @@ export function HomeMap({ stories }: HomeMapProps) {
                 }
                 aria-pressed={active}
                 aria-label={`${item.label}, ${count} ${
-                  count === 1 ? "kwento" : "kwentos"
+                  count === 1 ? "story" : "stories"
                 }`}
                 className={cn(
                   "relative flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-95",
@@ -590,6 +611,7 @@ export function HomeMap({ stories }: HomeMapProps) {
             story={selectedStory}
             onClose={() => setSelectedId(null)}
             onOpen={setModalStory}
+            onMessage={setMessageStory}
           />
         ) : !welcomeDismissed ? (
           <div className="glass-dark pointer-events-auto animate-rise relative overflow-hidden rounded-2xl p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
@@ -620,7 +642,7 @@ export function HomeMap({ stories }: HomeMapProps) {
                     : "Stories from across the Philippines"
                   : `${filtered.length} ${
                       activeEmotionLabel ?? ""
-                    } ${filtered.length === 1 ? "kwento" : "kwentos"}`}
+                    } ${filtered.length === 1 ? "story" : "stories"}`}
               </p>
 
               <h1 className="mt-3 font-display text-[22px] leading-[1.15] font-medium text-cream md:text-[26px]">
@@ -632,7 +654,7 @@ export function HomeMap({ stories }: HomeMapProps) {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] font-semibold tracking-[0.16em] text-ash/80 uppercase">
                       {activeEmotionLabel
-                        ? `${activeEmotionLabel} kwentos`
+                        ? `${activeEmotionLabel} stories`
                         : "Stories on the map"}
                     </p>
                     <p className="shrink-0 text-[10px] text-ash/70">
@@ -665,7 +687,7 @@ export function HomeMap({ stories }: HomeMapProps) {
                           title={
                             pinned
                               ? `${storyTitle(story)} · ${placeLabel(story.city, story.province) ?? "Philippines"}`
-                              : `${storyTitle(story)} · no location shared`
+                              : `${storyTitle(story)} · earlier story without a pin`
                           }
                           className={cn(
                             "inline-flex max-w-[230px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-all duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-gold/70 active:translate-y-0 active:scale-[0.97]",
@@ -711,13 +733,14 @@ export function HomeMap({ stories }: HomeMapProps) {
                   ) : (
                     <p className="mt-1.5 text-[10px] leading-snug text-ash">
                       Gold pins mark stories shared with a place. Tap a pin
-                      or a story chip to preview it.
+                      or a story chip to preview it — then message its author
+                      privately. On desktop, right-click a pin to message too.
                     </p>
                   )}
                 </div>
               ) : (
                 <p className="mt-1.5 text-[12px] leading-relaxed text-ash">
-                  No {activeEmotionLabel ?? "matching"} kwentos yet — try
+                  No {activeEmotionLabel ?? "matching"} stories yet — try
                   another feeling, or share the first one from where you are.
                 </p>
               )}
@@ -731,7 +754,7 @@ export function HomeMap({ stories }: HomeMapProps) {
                   className="size-4 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
                   strokeWidth={2.4}
                 />
-                Share Your Kwento
+                Share a story
               </Link>
 
             </div>
@@ -764,6 +787,7 @@ export function HomeMap({ stories }: HomeMapProps) {
       <StoryModal
         story={modalStory}
         open={modalStory !== null}
+        onMessage={setMessageStory}
         onOpenChange={(open) => {
           if (!open) {
             setModalStory(null);
@@ -771,6 +795,18 @@ export function HomeMap({ stories }: HomeMapProps) {
             setSelectedId(null);
           }
         }}
+      />
+
+      {/* Private message composer */}
+      <MessageDialog
+        key={messageStory?.id ?? "closed"}
+        story={messageStory}
+        open={messageStory !== null}
+        onOpenChange={(open) => {
+          if (!open) setMessageStory(null);
+        }}
+        viewerUsername={viewer.username}
+        viewerReady={viewer.ready}
       />
 
     </section>
