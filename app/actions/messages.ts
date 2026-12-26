@@ -209,6 +209,63 @@ export async function markMessagesReadAction(): Promise<MessageActionResult> {
 }
 
 /**
+ * Mark only one story conversation's unread notifications as read. Opening a
+ * chat uses this so the rest of the inbox keeps its unread badges.
+ */
+export async function markStoryMessagesReadAction(
+  storyId: string,
+): Promise<MessageActionResult> {
+  if (typeof storyId !== "string" || !isUuid(storyId)) {
+    return { ok: false, error: "Story not found.", code: "ERROR" };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return { ok: false, error: UNAVAILABLE_ERROR, code: "UNAVAILABLE" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "Please sign in first.", code: "AUTH" };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc("mark_story_messages_read", {
+      p_story_id: storyId,
+    });
+    if (error) {
+      console.error(
+        "[markStoryMessagesReadAction]",
+        error.code,
+        error.message,
+      );
+      const unavailable = isMessagingUnavailable(error);
+      return {
+        ok: false,
+        error: unavailable
+          ? UNAVAILABLE_ERROR
+          : "We couldn't update your messages right now.",
+        code: unavailable ? "UNAVAILABLE" : "ERROR",
+      };
+    }
+
+    revalidatePath("/messages");
+    revalidatePath("/more");
+    revalidatePath("/my-kwentos");
+    return { ok: true, count: typeof data === "number" ? data : undefined };
+  } catch (error) {
+    console.error("[markStoryMessagesReadAction]", error);
+    return {
+      ok: false,
+      error: "We couldn't update your messages right now.",
+      code: "ERROR",
+    };
+  }
+}
+
+/**
  * Delete a public thread message. Allowed for its sender, or for the owner of
  * the story it was posted on (so they can moderate their own thread).
  */
