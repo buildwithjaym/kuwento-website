@@ -1,5 +1,5 @@
 /*
- * KWENTO service worker (v2)
+ * LetItOut service worker (v3)
  *
  * - App shell / navigations: network-first with cached-page fallback and a
  *   short timeout when a cached page exists (fast even on weak signal).
@@ -10,7 +10,7 @@
  * - Private, authenticated, API and third-party requests are never cached.
  */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const PREFIX = "kwento-";
 const CACHE_STATIC = `${PREFIX}${VERSION}-static`;
 const CACHE_PAGES = `${PREFIX}${VERSION}-pages`;
@@ -383,7 +383,7 @@ async function handleStatic(event, request, url) {
 
 const OFFLINE_FALLBACK_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>You're offline - KWENTO</title>
+<title>You're offline - LetItOut</title>
 <style>
   html,body{margin:0;min-height:100%;background:#0b0b0d;color:#f5f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
   main{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;text-align:center}
@@ -392,7 +392,7 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
   p{color:#a0a0a0;font-size:14px;line-height:1.6;margin:0 0 20px}
   a{display:inline-block;background:#ffc629;color:#0b0b0d;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 22px}
 </style></head>
-<body><main><div class="card"><h1>You're offline.</h1><p>Your saved kwentos are still ready on this device.</p><a href="/saved">Read saved kwentos</a></div></main></body></html>`;
+<body><main><div class="card"><h1>You're offline.</h1><p>Your saved stories are still ready on this device.</p><a href="/saved">Read saved stories</a></div></main></body></html>`;
 
 async function offlineFallback() {
   try {
