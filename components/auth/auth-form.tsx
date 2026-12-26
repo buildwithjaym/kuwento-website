@@ -98,8 +98,8 @@ export function AuthForm({ next, initialMessage, initialMode = "signin" }: AuthF
             </h1>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ash">
               {isSignUp
-                ? "Your username powers your public page (kuwento.vercel.app/username) and signs the kwentos you share. Your email stays private."
-                : "Sign in to share a kwento, manage your profile, or moderate KWENTO."}
+                ? "Your username powers your public page (letitout.site/username) and signs the stories you share. Your email stays private."
+                : "Sign in to share a story, manage your profile, or moderate LetItOut."}
             </p>
           </div>
 
@@ -161,7 +161,7 @@ export function AuthForm({ next, initialMessage, initialMode = "signin" }: AuthF
                   />
                 </div>
                 <p className="mt-1.5 px-1 text-[11px] text-ash/80">
-                  kuwento.vercel.app/<span className="text-gold/90">your_username</span> · 3–24
+                  letitout.site/<span className="text-gold/90">your_username</span> · 3–24
                   lowercase letters, numbers, underscores.
                 </p>
               </div>
@@ -248,7 +248,7 @@ export function AuthForm({ next, initialMessage, initialMode = "signin" }: AuthF
           <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-ash/80">
             <UserRound aria-hidden className="mt-0.5 size-3.5 shrink-0 text-gold/80" />
             Reading and exploring stay anonymous — no account needed. You only need
-            one to share a kwento or to moderate.
+            one to share a story or to moderate.
           </p>
         </div>
 
