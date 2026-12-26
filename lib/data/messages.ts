@@ -1,7 +1,9 @@
 import { cacheLife, cacheTag } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicClient } from "@/lib/supabase/public";
 import { isUuid } from "@/lib/format";
+import { isReactionKey } from "@/lib/message-reactions";
 import { INBOX_COLUMNS, isMessagingUnavailable } from "@/lib/messaging";
 
 export { isMessagingUnavailable };
@@ -31,6 +33,17 @@ export interface InboxResult {
   ready: boolean;
 }
 
+export type ReactionKey =
+  | "like"
+  | "love"
+  | "haha"
+  | "wow"
+  | "sad"
+  | "angry";
+
+/** Aggregated reaction counts keyed by reaction type (zero/absent omitted). */
+export type ReactionCounts = Partial<Record<ReactionKey, number>>;
+
 /** One message in a story's public thread. */
 export interface ThreadMessage {
   id: string;
@@ -39,6 +52,14 @@ export interface ThreadMessage {
   is_anonymous: boolean;
   sender_username: string | null;
   created_at: string;
+  /** Parent message this reply quotes, when it is still public. */
+  reply_to_id: string | null;
+  reply_to_body: string | null;
+  reply_to_username: string | null;
+  reply_to_is_anonymous: boolean;
+  reactions: ReactionCounts;
+  /** The signed-in viewer's current reaction, when known. */
+  my_reaction: ReactionKey | null;
 }
 
 export interface ThreadResult {
@@ -51,22 +72,143 @@ export interface ThreadResult {
   reachable: boolean;
   /** False until 0003/0004 migrations have been applied. */
   ready: boolean;
+  /**
+   * False until migration 0006 has been applied. Reactions and reply controls
+   * stay hidden so older installs keep working without errors.
+   */
+  interactionsReady: boolean;
 }
 
-const THREAD_COLUMNS =
-  "id, story_id, body, is_anonymous, sender_username, created_at";
-
 export const THREAD_PAGE_SIZE = 20;
+
+function asString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function normalizeThreadMessage(raw: unknown): ThreadMessage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+
+  if (
+    typeof row.id !== "string" ||
+    typeof row.story_id !== "string" ||
+    typeof row.body !== "string" ||
+    typeof row.created_at !== "string"
+  ) {
+    return null;
+  }
+
+  const replyToId = asString(row.reply_to_id);
+
+  return {
+    id: row.id,
+    story_id: row.story_id,
+    body: row.body,
+    is_anonymous: row.is_anonymous === true,
+    sender_username: asString(row.sender_username),
+    created_at: row.created_at,
+    reply_to_id: replyToId,
+    reply_to_body:
+      replyToId && typeof row.reply_to_body === "string"
+        ? row.reply_to_body
+        : null,
+    reply_to_username:
+      replyToId && typeof row.reply_to_username === "string"
+        ? row.reply_to_username
+        : null,
+    reply_to_is_anonymous:
+      Boolean(replyToId) && row.reply_to_is_anonymous === true,
+    reactions: {},
+    my_reaction: null,
+  };
+}
+
+interface ReactionSummary {
+  counts: ReactionCounts;
+  myReaction: ReactionKey | null;
+}
+
+/**
+ * Fetch aggregate reactions for one page of messages. The aggregate view is
+ * readable by anon + authenticated; when the caller passes a cookie-authed
+ * Supabase client, `reacted_by_me` identifies the current viewer's reaction.
+ */
+async function fetchReactionsForMessages(
+  supabase: SupabaseClient,
+  messageIds: string[],
+): Promise<{
+  ready: boolean;
+  byMessage: Map<string, ReactionSummary>;
+}> {
+  const byMessage = new Map<string, ReactionSummary>();
+
+  try {
+    // Even an empty page probes the view so a pre-0006 install with no
+    // messages yet still reports interactionsReady = false.
+    const query =
+      messageIds.length === 0
+        ? supabase
+            .from("public_story_message_reactions")
+            .select("message_id")
+            .limit(1)
+        : supabase
+            .from("public_story_message_reactions")
+            .select("message_id, reaction, count, reacted_by_me")
+            .in("message_id", messageIds);
+
+    const { data, error } = await query;
+
+    if (error) {
+      if (!isMessagingUnavailable(error)) {
+        console.error("[fetchReactionsForMessages]", error.code, error.message);
+      }
+      return { ready: false, byMessage };
+    }
+
+    for (const raw of data ?? []) {
+      if (!raw || typeof raw !== "object") continue;
+      const row = raw as Record<string, unknown>;
+      if (typeof row.message_id !== "string") continue;
+      if (!isReactionKey(row.reaction)) continue;
+      const count =
+        typeof row.count === "number" && Number.isFinite(row.count)
+          ? Math.max(0, Math.floor(row.count))
+          : 0;
+      if (count <= 0) continue;
+
+      let summary = byMessage.get(row.message_id);
+      if (!summary) {
+        summary = { counts: {}, myReaction: null };
+        byMessage.set(row.message_id, summary);
+      }
+      summary.counts[row.reaction] = count;
+      if (row.reacted_by_me === true) {
+        summary.myReaction = row.reaction;
+      }
+    }
+
+    return { ready: true, byMessage };
+  } catch (error) {
+    console.error("[fetchReactionsForMessages]", error);
+    return { ready: false, byMessage };
+  }
+}
 
 /**
  * Public messages attached to an approved story. Reads the
  * `public_story_messages` view, which only exposes public thread messages,
  * hides anonymous senders (and anonymous story authors) behind a null
- * username, and only exposes approved stories.
+ * username, and only exposes approved stories. Reactions and reply previews
+ * are optional so older migrations keep working until 0006 is applied.
  */
 export async function fetchStoryThread(
   storyId: string,
-  options: { before?: string; limit?: number } = {},
+  options: {
+    before?: string;
+    limit?: number;
+    /** Pass a cookie-authed client to populate `my_reaction`; omit for cache. */
+    client?: SupabaseClient | null;
+  } = {},
 ): Promise<ThreadResult> {
   const empty: ThreadResult = {
     messages: [],
@@ -74,11 +216,13 @@ export async function fetchStoryThread(
     total: 0,
     reachable: true,
     ready: true,
+    interactionsReady: true,
   };
 
   if (!isUuid(storyId)) return empty;
 
-  const supabase = getPublicClient();
+  const supabase =
+    "client" in options ? options.client : getPublicClient();
   if (!supabase) {
     return { ...empty, reachable: false, ready: false };
   }
@@ -93,9 +237,11 @@ export async function fetchStoryThread(
       : null;
 
   try {
+    // Select * so this keeps working against pre-0006 views (missing reply
+    // columns) as well as the new ones; the view only exposes safe columns.
     let query = supabase
       .from("public_story_messages")
-      .select(THREAD_COLUMNS, { count: "exact" })
+      .select("*", { count: "exact" })
       .eq("story_id", storyId);
 
     if (before) {
@@ -108,16 +254,36 @@ export async function fetchStoryThread(
 
     if (error) {
       if (isMessagingUnavailable(error)) {
-        return { ...empty, ready: false };
+        return { ...empty, reachable: true, ready: false };
       }
       console.error("[fetchStoryThread]", error.code, error.message);
       return { ...empty, reachable: false, ready: false };
     }
 
-    const rows = (data ?? []) as ThreadMessage[];
+    const rows = (data ?? []) as unknown[];
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    const messages = [...page].reverse();
+    const messages = page
+      .map(normalizeThreadMessage)
+      .filter((message): message is ThreadMessage => message !== null)
+      .reverse();
+
+    const reactions = await fetchReactionsForMessages(
+      supabase,
+      messages.map((message) => message.id),
+    );
+
+    if (reactions.ready) {
+      for (const message of messages) {
+        const summary = reactions.byMessage.get(message.id);
+        if (!summary) continue;
+        message.reactions = summary.counts;
+        message.my_reaction = summary.myReaction;
+      }
+    } else {
+      // 0006 not applied yet (or the reaction view is unavailable): keep the
+      // thread readable and hide reaction/reply controls in the UI.
+    }
 
     return {
       messages,
@@ -128,6 +294,7 @@ export async function fetchStoryThread(
           : messages.length,
       reachable: true,
       ready: true,
+      interactionsReady: reactions.ready,
     };
   } catch (error) {
     console.error("[fetchStoryThread]", error);
