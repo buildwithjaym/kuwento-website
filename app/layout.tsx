@@ -7,6 +7,7 @@ import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { Toaster } from "@/components/ui/sonner";
 import { CARTO_STYLE_URL } from "@/lib/map-style";
+import { Analytics } from "@vercel/analytics/next"
 import "./globals.css";
 
 const bodyFont = Plus_Jakarta_Sans({
@@ -119,6 +120,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div id="main">{children}</div>
         </AppShell>
         <Toaster position="top-center" />
+        <Analytics/>
       </body>
     </html>
   );
