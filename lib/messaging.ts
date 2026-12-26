@@ -14,6 +14,7 @@ const MESSAGING_OBJECTS = [
   "send_story_message",
   "post_story_message",
   "mark_my_messages_read",
+  "mark_story_messages_read",
   "delete_my_message",
 ] as const;
 
