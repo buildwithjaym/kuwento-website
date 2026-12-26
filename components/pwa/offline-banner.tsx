@@ -28,7 +28,7 @@ export function OfflineBanner() {
           className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold px-3 py-1.5 font-bold text-ink transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111113] active:scale-95"
         >
           <Bookmark aria-hidden className="size-3.5" />
-          Saved kwentos
+          Saved stories
         </Link>
       </div>
     </div>
