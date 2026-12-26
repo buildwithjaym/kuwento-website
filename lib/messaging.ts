@@ -16,6 +16,9 @@ const MESSAGING_OBJECTS = [
   "mark_my_messages_read",
   "mark_story_messages_read",
   "delete_my_message",
+  "story_message_reactions",
+  "public_story_message_reactions",
+  "react_to_story_message",
 ] as const;
 
 /**
