@@ -37,7 +37,7 @@ export function Sidebar() {
                 <span className="grid size-7 place-items-center rounded-full bg-ink/90 text-gold">
                   <Icon aria-hidden className="size-5" strokeWidth={2.8} />
                 </span>
-                {item.label} Your Kwento
+                {item.label} a story
               </Link>
             );
           }
@@ -78,7 +78,7 @@ export function Sidebar() {
             )}
           >
             <NotebookPen aria-hidden className="size-[18px]" />
-            My Kwentos
+            My stories
             {pathname.startsWith("/my-kwentos") ? (
               <span className="ml-auto size-1.5 rounded-full bg-gold shadow-[0_0_8px_rgba(255,198,41,0.9)]" />
             ) : null}
@@ -93,7 +93,7 @@ export function Sidebar() {
             )}
           >
             <Bookmark aria-hidden className="size-[18px]" />
-            Saved kwentos
+            Saved stories
             {pathname.startsWith("/saved") ? (
               <span className="ml-auto size-1.5 rounded-full bg-gold shadow-[0_0_8px_rgba(255,198,41,0.9)]" />
             ) : null}
