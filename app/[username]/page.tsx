@@ -187,8 +187,8 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       </section>
 
       <p className="mt-7 text-center text-[11px] leading-relaxed text-ash/70">
-        LetItOut usernames are only needed to share a story. Reading stays anonymous
-        — no likes, no comments, no followers.
+        LetItOut usernames are only needed to share a story or post in a thread.
+        Reading stays anonymous — no likes, no followers, just stories.
       </p>
     </div>
   );
