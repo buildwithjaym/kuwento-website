@@ -22,7 +22,7 @@ interface StoryCardProps {
 
 /**
  * Story preview card. Clicking (or pressing Enter on) the card opens an
- * animated modal with the full kwento — no page navigation required.
+ * animated modal with the full story — no page navigation required.
  */
 export function StoryCard({ story, className, style, showAuthor }: StoryCardProps) {
   const [open, setOpen] = useState(false);
@@ -83,7 +83,7 @@ export function StoryCard({ story, className, style, showAuthor }: StoryCardProp
                   {placeHref ? (
                     <Link
                       href={placeHref}
-                      aria-label={`View kwentos from ${place}`}
+                      aria-label={`View Stories from ${place}`}
                       className="relative z-20 -my-1 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full py-1 pr-1 text-ash underline-offset-4 transition-colors hover:text-gold hover:underline focus-visible:ring-2 focus-visible:ring-gold/70"
                     >
                       <MapPin aria-hidden className="size-3.5 shrink-0 text-gold" />
