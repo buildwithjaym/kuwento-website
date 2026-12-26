@@ -47,8 +47,8 @@ export function InstallAppPrompt() {
     try {
       const result = await promptInstall();
       if (result === "accepted") {
-        toast.success("KWENTO is being added to your device", {
-          description: "Look for the KWENTO icon on your home screen.",
+        toast.success("LetItOut is being added to your device", {
+          description: "Look for the story icon on your home screen.",
         });
       } else if (result === "unavailable") {
         dismissInstallPrompt();
@@ -62,7 +62,7 @@ export function InstallAppPrompt() {
     <div className="pointer-events-none fixed inset-x-4 bottom-[calc(66px+env(safe-area-inset-bottom)+12px)] z-[70] flex justify-center md:inset-x-auto md:right-6 md:bottom-6 md:w-[360px]">
       <div
         role="complementary"
-        aria-label="Install KWENTO"
+        aria-label="Install LetItOut"
         className="animate-rise glass-dark pointer-events-auto w-full max-w-md rounded-2xl border border-gold/25 p-3.5 shadow-[0_22px_60px_-18px_rgba(0,0,0,0.95)]"
       >
         <div className="flex items-start gap-3">
@@ -78,13 +78,13 @@ export function InstallAppPrompt() {
           <div className="min-w-0 flex-1">
             <p className="text-[13px] leading-snug font-semibold text-cream">
               {install.canInstall
-                ? "Keep KWENTO one tap away"
-                : "Add KWENTO to your Home Screen"}
+                ? "Keep LetItOut one tap away"
+                : "Add LetItOut to your Home Screen"}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-ash">
               {install.canInstall
-                ? "Install the app for quick reading - saved kwentos open even offline."
-                : "Tap Share, then Add to Home Screen. Saved kwentos open offline from there."}
+                ? "Install the app for quick reading - saved stories open even offline."
+                : "Tap Share, then Add to Home Screen. Saved stories open offline from there."}
             </p>
             {install.canInstall ? (
               <button
