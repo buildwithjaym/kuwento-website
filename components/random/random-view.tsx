@@ -194,7 +194,7 @@ export function RandomView({ stories }: RandomViewProps) {
           </div>
 
           <h1 className="mt-5 text-[26px] leading-tight font-bold tracking-tight text-cream sm:text-3xl">
-            A random kwento
+            A random story
             <br />
             just for you
           </h1>
@@ -284,7 +284,7 @@ export function RandomView({ stories }: RandomViewProps) {
                       emotionLabel ?? "Any feeling",
                       regionLabel ?? "Any region",
                       `${filteredStories.length} ${
-                        filteredStories.length === 1 ? "kwento" : "kwentos"
+                        filteredStories.length === 1 ? "story" : "stories"
                       }`,
                     ].join(" · ")}
                   </span>
@@ -318,7 +318,7 @@ export function RandomView({ stories }: RandomViewProps) {
                   type="button"
                   onClick={() => setOpen(true)}
                   aria-haspopup="dialog"
-                  aria-label={`Open story: ${story.title?.trim() || "A random kwento"}`}
+                  aria-label={`Open story: ${story.title?.trim() || "A random story"}`}
                   className="absolute inset-0 z-10 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 />
 
@@ -356,7 +356,7 @@ export function RandomView({ stories }: RandomViewProps) {
                     placeHref ? (
                       <Link
                         href={placeHref}
-                        aria-label={`View kwentos from ${place}`}
+                        aria-label={`View Stories from ${place}`}
                         className="relative z-20 inline-flex min-w-0 items-center gap-1.5 underline-offset-4 transition-colors hover:text-gold hover:underline"
                       >
                         <MapPin aria-hidden className="size-4 shrink-0 text-gold" />
@@ -434,11 +434,11 @@ export function RandomView({ stories }: RandomViewProps) {
                 <Dices aria-hidden className="size-6" />
               </div>
               <p className="mt-4 font-display text-xl leading-snug text-cream">
-                No {emotionLabel ? `${emotionLabel} ` : ""}kwentos
+                No {emotionLabel ? `${emotionLabel} ` : ""}stories
                 {regionLabel ? ` from ${regionLabel}` : ""} yet.
               </p>
               <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ash">
-                Try another region or feeling — or share the first kwento from
+                Try another region or feeling — or share the first story from
                 where you are.
               </p>
               <div className="mt-5 flex flex-col gap-2.5">
@@ -454,7 +454,7 @@ export function RandomView({ stories }: RandomViewProps) {
                   href="/share"
                   className="rounded-full border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-cream transition-colors hover:border-gold/40 hover:text-gold"
                 >
-                  Share a kwento
+                  Share a story
                 </Link>
               </div>
             </div>
@@ -464,7 +464,7 @@ export function RandomView({ stories }: RandomViewProps) {
                 We&apos;re still collecting stories. Come back soon.
               </p>
               <p className="mt-2 text-sm leading-relaxed text-ash">
-                Once someone shares a kwento, one of them will surprise you
+                Once someone shares a story, one of them will surprise you
                 right here.
               </p>
               <div className="mt-5 flex flex-col gap-2.5">
@@ -472,7 +472,7 @@ export function RandomView({ stories }: RandomViewProps) {
                   href="/share"
                   className="rounded-full bg-gold px-5 py-3 text-sm font-bold text-ink transition-all hover:brightness-105"
                 >
-                  Share the first kwento
+                  Share the first story
                 </Link>
                 <Link
                   href="/explore"
