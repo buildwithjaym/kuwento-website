@@ -30,15 +30,15 @@ const scriptFont = Kaushan_Script({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://kwento.vercel.app",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://letitout.site",
   ),
   title: {
-    default: "KWENTO — Every place has a story.",
-    template: "%s · KWENTO",
+    default: "LetItOut — Every place has a story.",
+    template: "%s · LetItOut",
   },
   description:
-    "KWENTO is an anonymous, location-based storytelling platform for people across the Philippines. Discover stories on the map, share yours, and feel connected.",
-  applicationName: "KWENTO",
+    "LetItOut is an anonymous, location-based storytelling platform for people across the Philippines. Discover stories on the map, share yours, and feel connected.",
+  applicationName: "LetItOut",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -57,27 +57,27 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "KWENTO",
+    title: "LetItOut",
     statusBarStyle: "black-translucent",
   },
   keywords: [
-    "KWENTO",
+    "LetItOut",
     "Filipino stories",
     "anonymous storytelling",
     "Philippines",
     "Philippine map",
   ],
   openGraph: {
-    title: "KWENTO — Every place has a story.",
+    title: "LetItOut — Every place has a story.",
     description:
       "Discover anonymous stories from across the Philippines on an interactive map.",
-    siteName: "KWENTO",
+    siteName: "LetItOut",
     locale: "en_PH",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "KWENTO — Every place has a story.",
+    title: "LetItOut — Every place has a story.",
     description:
       "Discover anonymous stories from across the Philippines on an interactive map.",
   },
