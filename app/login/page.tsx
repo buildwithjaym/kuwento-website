@@ -5,7 +5,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to KWENTO with your email and password.",
+  description: "Sign in to LetItOut with your email and password.",
   robots: { index: false, follow: false },
 };
 
@@ -27,9 +27,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   const initialMessage =
     params.denied === "1"
-      ? "That area is for KWENTO moderators. Sign in with a moderator account to continue."
+      ? "That area is for LetItOut moderators. Sign in with a moderator account to continue."
       : next === "/share"
-        ? "Sharing a kwento needs an account. Create one below or sign in to continue — your username is shown, never your email."
+        ? "Sharing a story needs an account. Create one below or sign in to continue — your username is shown, never your email."
         : undefined;
 
   return (
