@@ -29,6 +29,8 @@ import { useUnreadMessages } from "@/components/messages/messages-unread-provide
 import { TimeAgo } from "@/components/story/time-ago";
 import type { ThreadMessage, ThreadResult } from "@/lib/data/messages";
 import { hasProfanity, PROFANITY_ERROR } from "@/lib/profanity";
+import { mergeThreadMessages } from "@/lib/thread-messages";
+import { subscribeToThread } from "@/lib/thread-realtime";
 import { useViewer } from "@/lib/use-viewer";
 import { MESSAGE_MAX_LENGTH } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -48,19 +50,6 @@ interface StoryThreadProps {
 }
 
 type ThreadStatus = "loading" | "ready" | "unavailable" | "error";
-
-function mergeThreadMessages(
-  current: ThreadMessage[],
-  incoming: ThreadMessage[],
-): ThreadMessage[] {
-  const byId = new Map<string, ThreadMessage>();
-  for (const message of current) byId.set(message.id, message);
-  for (const message of incoming) byId.set(message.id, message);
-  return Array.from(byId.values()).sort(
-    (a, b) =>
-      a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
-  );
-}
 
 /**
  * Public message thread attached to a story. Anyone can read it; signed-in
@@ -210,6 +199,39 @@ export function StoryThread({
     };
   }, [status, storyId]);
 
+  /* Instant changes when Realtime broadcasts a new or deleted message. */
+  useEffect(() => {
+    if (status !== "ready") return;
+
+    return subscribeToThread(storyId, (event) => {
+      if (event.type === "delete") {
+        if (!seenIdsRef.current.has(event.id)) return;
+        seenIdsRef.current.delete(event.id);
+        setMessages((current) =>
+          current.filter((message) => message.id !== event.id),
+        );
+        setOwnIds((ids) => ids.filter((id) => id !== event.id));
+        setTotal((count) => Math.max(0, count - 1));
+        return;
+      }
+
+      if (seenIdsRef.current.has(event.message.id)) return;
+      seenIdsRef.current.add(event.message.id);
+      setMessages((current) => mergeThreadMessages(current, [event.message]));
+      setTotal((count) => count + 1);
+
+      if (nearBottomRef.current) {
+        window.requestAnimationFrame(() => {
+          const el = listRef.current;
+          if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+        });
+      } else {
+        setUnseen((count) => count + 1);
+      }
+      void refreshUnread();
+    });
+  }, [status, storyId, refreshUnread]);
+
   const trimmed = body.trim();
   const loginHref = `/login?next=${encodeURIComponent(
     loginNext ?? pathname,
@@ -318,9 +340,10 @@ export function StoryThread({
       created_at: new Date().toISOString(),
     };
 
+    const alreadySeen = seenIdsRef.current.has(result.id);
     seenIdsRef.current.add(result.id);
     setMessages((current) => mergeThreadMessages(current, [localMessage]));
-    setTotal((count) => count + 1);
+    if (!alreadySeen) setTotal((count) => count + 1);
     setOwnIds((ids) => [...ids, result.id]);
     setBody("");
     setAnonymous(false);
@@ -364,11 +387,14 @@ export function StoryThread({
     setDeletingId(null);
 
     if (result.ok || result.error.toLowerCase().includes("already deleted")) {
+      // A Realtime delete broadcast may have already removed it; only count
+      // the decrement once.
+      const removed = seenIdsRef.current.delete(id);
       setMessages((current) =>
         current.filter((message) => message.id !== id),
       );
       setOwnIds((ids) => ids.filter((ownId) => ownId !== id));
-      setTotal((count) => Math.max(0, count - 1));
+      if (removed) setTotal((count) => Math.max(0, count - 1));
       toast.success("Message deleted");
       void refreshUnread();
       return;
