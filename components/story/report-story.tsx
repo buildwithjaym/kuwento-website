@@ -59,7 +59,7 @@ export function ReportDialogButton({
         details: details.trim(),
       });
       if (result.ok) {
-        toast.success("Report sent. Thank you for helping keep KWENTO safe.");
+        toast.success("Report sent. Thank you for helping keep LetItOut safe.");
         handleOpenChange(false);
       } else {
         setError(result.error);
@@ -92,7 +92,7 @@ export function ReportDialogButton({
               Report this story
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-relaxed text-ash">
-              Help keep KWENTO safe. Reports are anonymous and reviewed by our
+              Help keep LetItOut safe. Reports are anonymous and reviewed by our
               moderators.
             </DialogDescription>
           </DialogHeader>
