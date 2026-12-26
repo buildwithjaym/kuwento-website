@@ -16,12 +16,12 @@ import { cn } from "@/lib/utils";
 
 interface InstallAppCardProps {
   className?: string;
-  /** A slimmer strip for contextual spots like Saved kwentos. */
+  /** A slimmer strip for contextual spots like Saved stories. */
   compact?: boolean;
 }
 
 /**
- * Install KWENTO as an app. Uses the native prompt where available (Chromium),
+ * Install LetItOut as an app. Uses the native prompt where available (Chromium),
  * and shows clear Add-to-Home-Screen steps on iOS where no prompt event exists.
  */
 export function InstallAppCard({ className, compact = false }: InstallAppCardProps) {
@@ -34,8 +34,8 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
     try {
       const result = await promptInstall();
       if (result === "accepted") {
-        toast.success("KWENTO is being added to your device", {
-          description: "Look for the KWENTO icon on your home screen.",
+        toast.success("LetItOut is being added to your device", {
+          description: "Look for the story icon on your home screen.",
         });
       } else if (result === "unavailable") {
         toast("Install from your browser menu", {
@@ -69,13 +69,13 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-cream">
             {install.isIos
-              ? "Add KWENTO to your Home Screen"
-              : "Install KWENTO for one-tap reading"}
+              ? "Add LetItOut to your Home Screen"
+              : "Install LetItOut for one-tap reading"}
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-ash">
             {install.isIos
               ? "Tap Share, then Add to Home Screen."
-              : "Opens like an app and keeps saved kwentos handy offline."}
+              : "Opens like an app and keeps saved stories handy offline."}
           </p>
         </div>
         {install.canInstall ? (
@@ -112,10 +112,10 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
               id="install-app-heading"
               className="text-[15px] font-semibold text-cream"
             >
-              KWENTO is installed
+              LetItOut is installed
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-ash">
-              Open KWENTO from your home screen any time. Saved kwentos on this
+              Open LetItOut from your home screen any time. Saved stories on this
               device stay readable even without signal.
             </p>
           </div>
@@ -150,15 +150,15 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
             className="mt-0.5 text-[15px] font-semibold text-cream"
           >
             {install.isIos
-              ? "Add KWENTO to your Home Screen"
-              : "Install the KWENTO app"}
+              ? "Add LetItOut to your Home Screen"
+              : "Install the story app"}
           </h2>
 
           {install.canInstall ? (
             <>
               <p className="mt-1 text-xs leading-relaxed text-ash">
-                Add KWENTO to your device for one-tap reading. It looks and feels
-                like an app - and the kwentos you save stay ready offline.
+                Add LetItOut to your device for one-tap reading. It looks and feels
+                like an app - and the stories you save stay ready offline.
               </p>
               <button
                 type="button"
@@ -207,7 +207,7 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
                   </span>
                   <span>
                     Tap <strong className="font-semibold text-cream">Add</strong>{" "}
-                    - KWENTO appears like any other app, and your saved kwentos
+                    - LetItOut appears like any other app, and your saved stories
                     open offline from there too.
                   </span>
                 </li>
@@ -227,7 +227,7 @@ export function InstallAppCard({ className, compact = false }: InstallAppCardPro
               <strong className="font-semibold text-cream">
                 Add to Home Screen
               </strong>
-              . KWENTO then opens full-screen, and saved kwentos stay one tap
+              . LetItOut then opens full-screen, and saved stories stay one tap
               away even offline.
             </p>
           )}
