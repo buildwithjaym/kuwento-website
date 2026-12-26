@@ -9,7 +9,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Report a Story",
   description:
-    "Help keep KWENTO safe. Reports are anonymous and reviewed by our moderators.",
+    "Help keep LetItOut safe. Reports are anonymous and reviewed by our moderators.",
 };
 
 export default async function ReportPage() {
@@ -27,7 +27,7 @@ export default async function ReportPage() {
 
       <header className="animate-rise mt-6">
         <h1 className="font-display text-[32px] leading-[1.1] font-medium tracking-tight text-cream sm:text-4xl">
-          Help keep KWENTO safe.
+          Help keep LetItOut safe.
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ash">
           Found a story that breaks our Community Guidelines? Pick it below and tell
