@@ -31,14 +31,14 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
         bullets: [
           "Discover — find stories on an interactive map of the Philippines.",
           "Share — let it out as a note, a thought, a piece, or a rant, in your own words.",
-          "Connect — send a private message to someone whose story stayed with you.",
+          "Connect — join the public message thread on a story that stayed with you, with your username or anonymously.",
         ],
       },
       {
         heading: "What LetItOut is not",
         paragraphs: [
-          "LetItOut is not social media. There are no public likes, comments, followers, or popularity scores — no one is performing for an algorithm here. If a story moves you, the only way to respond is a private one-to-one message that only its author can read.",
-          "Every feature has to make it easier to share a story, discover one, or reach its author kindly. If it doesn't, it doesn't belong.",
+          "LetItOut is not social media. There are no public likes, followers, or popularity scores — no one is performing for an algorithm here. Instead, every story has a public message thread where readers can reply with kindness, and the story owner gets a private notification when someone does.",
+          "Every feature has to make it easier to share a story, discover one, or talk about one kindly. If it doesn't, it doesn't belong.",
         ],
       },
       {
@@ -59,7 +59,7 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
       {
         heading: "1. Discover stories on the map",
         paragraphs: [
-          "Home is a full-screen map of the Philippines. Every glowing golden marker is a published story from that area. Tap a marker to preview it, right-click one on desktop to message its author, or use the emotion filter to see only the feelings you're looking for.",
+          "Home is a full-screen map of the Philippines. Every glowing golden marker is a published story from that area. Tap a marker to preview it, open its public message thread, or use the emotion filter to see only the feelings you're looking for. On desktop, right-click a marker to jump straight to its messages.",
           "You can explore without ever sharing your location or creating an account.",
         ],
       },
@@ -67,7 +67,7 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
         heading: "2. Read and wander",
         paragraphs: [
           "Explore lets you search and browse stories by emotion. Random surprises you with one published story you might never have found otherwise — tap “Another One” for a different story.",
-          "Every story has its own public link you can copy or share, and a report option if something feels wrong. If a story touches you, you can send its author a private message — with your username or anonymously.",
+          "Every story has its own public link you can copy or share, and a report option if something feels wrong. If a story touches you, you can reply on its public thread — with your username or anonymously.",
         ],
       },
       {
@@ -92,17 +92,18 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
         ],
       },
       {
-        heading: "6. Private messages",
+        heading: "6. Public story threads",
         paragraphs: [
-          "From the map or any story page, you can send its author a private message. Only the author can read it — nothing is posted publicly, and there are no comment threads.",
-          "You can choose to send with your username or anonymously. Hurtful or abusive words are blocked before a message is sent, and there are limits so nobody can be flooded.",
+          "Every story has a public message thread. Anyone can read it, and signed-in readers can reply with their username or anonymously — including on anonymous stories.",
+          "When someone posts on your story, you get a private notification in Messages, even if your story is anonymous. Your identity stays hidden on the story, and the reply itself lives in the public thread.",
+          "You can delete your own replies, and story owners can remove replies from their threads. Hurtful or abusive words are blocked before posting, and posting is rate-limited so threads stay readable.",
         ],
       },
       {
         heading: "Your username is your storyteller page",
         paragraphs: [
           "Every account claims a username like letitout.site/your_username. Stories you publish show up there with their dates and times, and your email and personal details stay private.",
-          "Reading, exploring, and Random never need an account — you only sign in to share, message someone, or moderate.",
+          "Reading, exploring, Random, and reading story threads never need an account — you only sign in to share, post in a thread, or moderate.",
         ],
       },
     ],
@@ -121,7 +122,8 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
           "The emotion you selected, and an optional custom feeling.",
           "The approximate place you attached to the story — a location is required so it can appear on the map.",
           "Your sign-in account (email and a securely hashed password), used to sign you in and tie your stories and messages to your username.",
-          "Private messages you send or receive, stored so only the recipient can read them.",
+          "Messages you post on public story threads, your username when you don't post anonymously, and a hidden record of who posted so moderators can act on abuse.",
+          "Read/unread notification state for story owners, so only they see their notification list.",
           "A salted, non-reversible fingerprint hash used only to limit spam and rate-limit submissions, messages, and reports.",
         ],
       },
@@ -131,8 +133,10 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
           "Your exact GPS coordinates — if you use your location, we round it to roughly 1 km before it is stored or displayed.",
           "Your email address or any sign-in credentials.",
           "Your real identity — stories are shown only with the username you chose.",
-          "Private messages — only the recipient can read them.",
-          "The identity of an anonymous message sender — the recipient sees only “Anonymous”.",
+          "The identity of an anonymous message sender — everyone sees only “Anonymous”.",
+          "The identity of an anonymous story's author — even when they reply in their own thread.",
+          "Your notification inbox or read state — only you see notifications about your own stories.",
+          "Legacy private notes sent before public threads existed — those stay visible only to the recipient.",
           "Who reported a story — reports are anonymous.",
           "Pending, rejected, or removed stories.",
           "Internal hashes or moderation notes.",
@@ -141,7 +145,7 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
       {
         heading: "Where your data lives",
         paragraphs: [
-          "Stories, profiles, reports, and private messages are stored in Supabase (PostgreSQL) with Row Level Security enabled. Public surfaces only read published stories from dedicated public views, and messages are read through a private view scoped to the recipient.",
+          "Stories, profiles, reports, and story threads are stored in Supabase (PostgreSQL) with Row Level Security enabled. Public surfaces read published stories and public thread messages from dedicated public views that hide anonymous identities, and each owner's notification list is scoped to their account.",
           "The map is rendered with MapLibre using dark basemap tiles from CARTO and OpenStreetMap contributors. Your device connects to those tile servers to display the map.",
           "When you sign in, Supabase sets secure authentication cookies so your session stays active.",
         ],
@@ -149,14 +153,14 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
       {
         heading: "Moderation",
         paragraphs: [
-          "A limited team of moderators can review published stories and reports in a protected dashboard. Moderator actions are recorded in a moderation log. This is necessary to keep LetItOut safe.",
+          "A limited team of moderators can review published stories, reports, and thread messages in a protected dashboard. Moderator actions are recorded in a moderation log. This is necessary to keep LetItOut safe.",
           "Blocked or abusive words are filtered automatically before a story or message is accepted.",
         ],
       },
       {
         heading: "Removing your story",
         paragraphs: [
-          "If you need a story removed and no longer have access to it, use the Report button on the story and choose “Other”, mentioning that the story is yours and that you would like it removed. A moderator will handle it. You can also delete messages from your inbox at any time.",
+          "If you need a story removed and no longer have access to it, use the Report button on the story and choose “Other”, mentioning that the story is yours and that you would like it removed. A moderator will handle it. You can delete your own thread messages at any time, and story owners can remove replies from their own story threads through Messages.",
         ],
       },
     ],
@@ -174,8 +178,8 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
           "Share your own experiences, memories, thoughts, and feelings.",
           "Write from the heart — short and simple stories are just as powerful as long ones.",
           "Respect the privacy of other people. Avoid naming private individuals.",
-          "Be kind in private messages. Someone trusted you enough to write to you.",
-          "Report stories that feel unsafe or harmful.",
+          "Be kind in public story threads. Anyone can read and reply — even on anonymous stories.",
+          "Report stories or messages that feel unsafe or harmful.",
         ],
       },
       {
@@ -185,7 +189,8 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
           "No harassment, bullying, threats, or hateful content.",
           "No profanity, insults, or abusive language — blocked words are stopped before publishing or sending.",
           "No spam, advertisements, scams, MLM offers, or repeated submissions.",
-          "Don't use private messages to harass, advertise, or flood someone's inbox.",
+          "Don't use story threads to harass, advertise, spam, or flood a conversation.",
+          "Don't try to guess or reveal who wrote an anonymous story or message.",
           "No sexual content involving minors, and no content that promotes self-harm or violence.",
           "Don't impersonate other people or organizations.",
           "Don't attempt to de-anonymize other storytellers.",
@@ -195,7 +200,8 @@ export const CONTENT_PAGES: Record<ContentSlug, ContentPageData> = {
         heading: "How moderation works",
         paragraphs: [
           "Every story is checked for blocked language before it is published, then stays open to review. Moderators can remove a story that breaks these guidelines at any time, and every report is looked at by a human. Repeated rate-limit abuse is blocked automatically.",
-          "Private messages are one-to-one and only the recipient can read them. Hurtful words are filtered before a message is sent, and sending is rate-limited.",
+          "Story threads are public. Anyone signed in can reply with their username or anonymously; blocked words are filtered before posting and posting is rate-limited.",
+          "Story owners get private notifications about replies on their stories, including anonymous stories, and can remove replies from their own threads.",
           "Sharing requires an account — one account per person, tied to one username.",
           "Our decisions are made carefully and at our discretion to protect the community.",
         ],
