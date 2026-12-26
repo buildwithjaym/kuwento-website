@@ -36,7 +36,7 @@ export function useUnreadMessages(): UnreadMessagesValue {
   return useContext(UnreadMessagesContext);
 }
 
-const POLL_INTERVAL_MS = 20_000;
+const POLL_INTERVAL_MS = 15_000;
 
 /**
  * Watches the signed-in owner's notification view (`my_messages`) while they
@@ -94,7 +94,7 @@ export function MessagesUnreadProvider({
       const first = fresh[0];
       if (!first) return;
       // On /messages the live inbox list is the notification.
-      if (pathnameRef.current === "/messages") return;
+      if (pathnameRef.current.startsWith("/messages")) return;
 
       const storyLabel =
         first.story_title?.trim() ||
@@ -119,9 +119,9 @@ export function MessagesUnreadProvider({
         description,
         duration: 9000,
         action: {
-          label: "Open thread",
+          label: "Reply",
           onClick: () =>
-            routerRef.current.push(`/story/${first.story_id}#thread`),
+            routerRef.current.push(`/messages?story=${first.story_id}`),
         },
       });
     }
