@@ -16,7 +16,7 @@ interface SaveStoryButtonProps {
 
 /**
  * Saves a small story snapshot in this device's storage so it can be read
- * from Saved kwentos even with weak or no signal. Never sends anything to a
+ * from Saved stories even with weak or no signal. Never sends anything to a
  * server and never shows a public count - it's a private offline bookmark.
  */
 export function SaveStoryButton({
@@ -39,7 +39,7 @@ export function SaveStoryButton({
       warmStoryCache(story.id);
       toast.success("Saved for offline reading", {
         description:
-          "Open it any time from Saved kwentos, even without signal.",
+          "Open it any time from Saved stories, even without signal.",
       });
       return;
     }
@@ -53,7 +53,7 @@ export function SaveStoryButton({
         onClick={handleToggle}
         aria-pressed={saved}
         aria-label={
-          saved ? "Remove from saved kwentos" : "Save for offline reading"
+          saved ? "Remove from saved stories" : "Save for offline reading"
         }
         className={cn(
           "flex w-full items-center justify-center gap-2 rounded-full border px-4 py-3 text-sm font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-gold/70 active:scale-[0.99]",
@@ -78,7 +78,7 @@ export function SaveStoryButton({
       onClick={handleToggle}
       aria-pressed={saved}
       aria-label={
-        saved ? "Remove from saved kwentos" : "Save for offline reading"
+        saved ? "Remove from saved stories" : "Save for offline reading"
       }
       title={saved ? "Saved on this device - tap to remove" : "Save for offline reading"}
       className={cn(
