@@ -82,7 +82,7 @@ export function ContentPageView({ slug }: { slug: ContentSlug }) {
           className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gold px-5 py-3 text-sm font-bold text-ink shadow-[0_10px_28px_-10px_rgba(255,198,41,0.8)] transition-all hover:brightness-105"
         >
           <Sparkles aria-hidden className="size-4" />
-          Share your kwento
+          Share your story
         </Link>
       </div>
     </div>
